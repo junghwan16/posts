@@ -1,28 +1,44 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import { formatDate, getReadingTime } from '../utils/readingTime';
 
 const posts = (await getCollection('posts')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-function formatDate(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
 ---
 
 <Base title="posts — jeff.cho">
-  <h1>posts</h1>
-  <ul>
-    {
-      posts.map((post) => (
-        <li>
-          <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
-          {' — '}
-          <a href={`${base}/${post.id}/`}>{post.data.title}</a>
-        </li>
-      ))
-    }
-  </ul>
+  <div class="index-container">
+    <header class="index-header">
+      <h1 class="index-title">posts</h1>
+      <p class="index-subtitle">개발과 일하는 방식에 대해 정리한 글들</p>
+    </header>
+
+    <ul class="post-list">
+      {
+        posts.map((post) => {
+          const readingTime = getReadingTime(post.body);
+          return (
+            <li class="post-card">
+              <a href={`${base}/${post.id}/`} class="post-card__link">
+                <div class="post-card__meta">
+                  <time datetime={post.data.pubDate.toISOString()}>
+                    {formatDate(post.data.pubDate)}
+                  </time>
+                  <span aria-hidden="true">·</span>
+                  <span>약 {readingTime}분</span>
+                </div>
+                <h2 class="post-card__title">{post.data.title}</h2>
+                {post.data.description && (
+                  <p class="post-card__desc">{post.data.description}</p>
+                )}
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </div>
 </Base>

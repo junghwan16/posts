@@ -5,7 +5,11 @@ export default defineConfig({
   base: '/posts',
   markdown: {
     shikiConfig: {
-      theme: 'github-light',
+      themes: {
+        light: 'github-light',
+        dark: 'github-dark',
+      },
+      defaultColor: false,
     },
   },
 });

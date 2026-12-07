@@ -1,36 +1,288 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import { formatDate, getReadingTime } from '../utils/readingTime';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('posts');
-  return posts.map((post) => ({
+  const posts = (await getCollection('posts')).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  );
+
+  return posts.map((post, index) => ({
     params: { slug: post.id },
-    props: { post },
+    props: {
+      post,
+      newerPost: index > 0 ? posts[index - 1] : null,
+      olderPost: index < posts.length - 1 ? posts[index + 1] : null,
+    },
   }));
 }
 
-const { post } = Astro.props;
-const { Content } = await render(post);
-const formattedDate = post.data.pubDate.toISOString().slice(0, 10);
+const { post, newerPost, olderPost } = Astro.props;
+const { Content, headings } = await render(post);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const hasToc = tocHeadings.length >= 2;
+const readingTime = getReadingTime(post.body);
+const formattedDate = formatDate(post.data.pubDate);
 ---
 
-<Base title={`${post.data.title} — jeff.cho`} description={post.data.description}>
-  <article>
-    <header>
-      <h1>{post.data.title}</h1>
-      <p>
-        <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
-        {
-          post.data.mediumUrl && (
-            <>
-              {' · '}
-              <a href={post.data.mediumUrl}>Medium 원문</a>
-            </>
-          )
+<Base title={`${post.data.title} — jeff.cho`} description={post.data.description} showProgress={true}>
+  <div class:list={['article-layout', { 'article-layout--with-toc': hasToc }]}>
+    <article class="article-column">
+      <header class="article-header">
+        <a href={`${base}/`} class="article-back">← 모든 글</a>
+        <h1 class="article-title">{post.data.title}</h1>
+        <div class="article-meta">
+          <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
+          <span class="article-meta__sep" aria-hidden="true">·</span>
+          <span>약 {readingTime}분 소요</span>
+          {
+            post.data.mediumUrl && (
+              <>
+                <span class="article-meta__sep" aria-hidden="true">·</span>
+                <a href={post.data.mediumUrl} target="_blank" rel="noopener noreferrer">
+                  Medium 원문 ↗
+                </a>
+              </>
+            )
+          }
+        </div>
+      </header>
+
+      {
+        hasToc && (
+          <details class="toc-mobile">
+            <summary class="toc-mobile__summary">
+              <span>
+                목차
+                <span class="toc-mobile__count">{tocHeadings.length}개 섹션</span>
+              </span>
+              <svg
+                class="toc-mobile__chevron"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </summary>
+            <ul class="toc-mobile__list">
+              {tocHeadings.map((h) => (
+                <li class:list={[h.depth === 3 && 'toc-mobile__item--h3']}>
+                  <a href={`#${h.slug}`} class="toc-mobile__link">
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )
+      }
+
+      <div class="prose" id="article-prose">
+        <Content />
+      </div>
+
+      <footer class="article-footer">
+        <nav class="post-nav" aria-label="다른 글 이동">
+          {
+            olderPost ? (
+              <a href={`${base}/${olderPost.id}/`} class="post-nav__card">
+                <span class="post-nav__label">← 이전 글</span>
+                <span class="post-nav__title">{olderPost.data.title}</span>
+              </a>
+            ) : (
+              <div />
+            )
+          }
+          {
+            newerPost && (
+              <a href={`${base}/${newerPost.id}/`} class="post-nav__card post-nav__card--next">
+                <span class="post-nav__label">다음 글 →</span>
+                <span class="post-nav__title">{newerPost.data.title}</span>
+              </a>
+            )
+          }
+        </nav>
+      </footer>
+    </article>
+
+    {
+      hasToc && (
+        <aside class="toc-desktop" aria-label="목차">
+          <div class="toc-desktop__header">
+            <span class="toc-desktop__title">목차</span>
+            <span class="toc-desktop__pct" id="toc-progress-pct">0%</span>
+          </div>
+          <ul class="toc-desktop__list">
+            {tocHeadings.map((h) => (
+              <li class:list={[h.depth === 3 && 'toc-desktop__item--h3']}>
+                <a href={`#${h.slug}`} class="toc-desktop__link" data-toc-link={h.slug}>
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )
+    }
+  </div>
+
+  <div class="floating-actions">
+    <button
+      type="button"
+      class="floating-btn"
+      id="back-to-top"
+      aria-label="맨 위로 이동"
+      title="맨 위로"
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polyline points="18 15 12 9 6 15" />
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    const prose = document.getElementById('article-prose');
+    const progressBar = document.getElementById('reading-progress-bar');
+    const tocPct = document.getElementById('toc-progress-pct');
+    const backToTop = document.getElementById('back-to-top');
+    const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+    const mobileToc = document.querySelector<HTMLDetailsElement>('.toc-mobile');
+
+    // Close mobile TOC after tapping a heading link
+    if (mobileToc) {
+      mobileToc.querySelectorAll('a').forEach((a) => {
+        a.addEventListener('click', () => {
+          mobileToc.open = false;
+        });
+      });
+    }
+
+    // Wrap tables for clean mobile horizontal scroll
+    if (prose) {
+      prose.querySelectorAll('table').forEach((table) => {
+        if (table.parentElement?.classList.contains('table-wrapper')) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'table-wrapper';
+        table.parentNode?.insertBefore(wrapper, table);
+        wrapper.appendChild(table);
+      });
+
+      // Add Copy button to every code block
+      prose.querySelectorAll('pre').forEach((pre) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrapper';
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(pre);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'copy-code-btn';
+        btn.textContent = '복사';
+        btn.setAttribute('aria-label', '코드 복사');
+
+        btn.addEventListener('click', async () => {
+          const text = pre.innerText || pre.textContent || '';
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = '복사됨 ✓';
+            btn.classList.add('is-copied');
+            setTimeout(() => {
+              btn.textContent = '복사';
+              btn.classList.remove('is-copied');
+            }, 1600);
+          } catch {
+            btn.textContent = '실패';
+            setTimeout(() => {
+              btn.textContent = '복사';
+            }, 1200);
+          }
+        });
+
+        wrapper.appendChild(btn);
+      });
+    }
+
+    // Reading progress + active TOC scroll-spy
+    const headingEls = tocLinks
+      .map((link) => {
+        const slug = link.dataset.tocLink;
+        return slug ? document.getElementById(slug) : null;
+      })
+      .filter((el): el is HTMLElement => Boolean(el));
+
+    let ticking = false;
+
+    function updateScrollState() {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+
+      if (progressBar) {
+        progressBar.style.width = `${progress}%`;
+      }
+      if (tocPct) {
+        tocPct.textContent = `${Math.round(progress)}%`;
+      }
+      if (backToTop) {
+        backToTop.classList.toggle('is-visible', scrollTop > 420);
+      }
+
+      if (headingEls.length > 0) {
+        const offset = 110;
+        let activeId = headingEls[0].id;
+        for (const el of headingEls) {
+          if (el.getBoundingClientRect().top <= offset) {
+            activeId = el.id;
+          } else {
+            break;
+          }
         }
-      </p>
-    </header>
-    <Content />
-  </article>
+        tocLinks.forEach((link) => {
+          const isActive = link.dataset.tocLink === activeId;
+          link.classList.toggle('is-active', isActive);
+        });
+      }
+
+      ticking = false;
+    }
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          window.requestAnimationFrame(updateScrollState);
+          ticking = true;
+        }
+      },
+      { passive: true }
+    );
+
+    if (backToTop) {
+      backToTop.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    updateScrollState();
+  </script>
 </Base>
