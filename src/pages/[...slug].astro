@@ -1,0 +1,36 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts');
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const formattedDate = post.data.pubDate.toISOString().slice(0, 10);
+---
+
+<Base title={`${post.data.title} — jeff.cho`} description={post.data.description}>
+  <article>
+    <header>
+      <h1>{post.data.title}</h1>
+      <p>
+        <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
+        {
+          post.data.mediumUrl && (
+            <>
+              {' · '}
+              <a href={post.data.mediumUrl}>Medium 원문</a>
+            </>
+          )
+        }
+      </p>
+    </header>
+    <Content />
+  </article>
+</Base>
