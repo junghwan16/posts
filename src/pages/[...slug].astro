@@ -41,6 +41,9 @@ const proseId = pageAnchor('article-prose');
 <Base title={post.data.title} description={post.data.description} mainId={topId}>
   <div class:list={['article-layout', { 'article-layout--with-toc': hasToc }]}>
     <article class="article-column">
+      <a href={`${base}/`} class="article-back">
+        <span aria-hidden="true">←</span> 모든 글
+      </a>
       <header class="article-header">
         {hasToc && <a class="toc-skip" href={`#${tocTitleId}`}>목차로 이동</a>}
         <h1 class="article-title">{post.data.title}</h1>

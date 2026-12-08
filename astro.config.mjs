@@ -28,7 +28,7 @@ export default defineConfig({
   markdown: {
     rehypePlugins: [rehypeRaw, wrapTables],
     shikiConfig: {
-      theme: 'github-light-high-contrast',
+      theme: 'github-dark',
     },
   },
 });

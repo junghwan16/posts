@@ -88,11 +88,19 @@ if (clipboard) {
     const toolbar = document.createElement('div');
     toolbar.className = 'code-block__toolbar';
 
+    const lang = document.createElement('span');
+    lang.className = 'code-block__lang';
+    const rawLang = pre.dataset.language ?? '';
+    lang.textContent = rawLang && rawLang !== 'plaintext' ? rawLang : 'text';
+
+    const actions = document.createElement('div');
+    actions.className = 'code-block__actions';
+
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'copy-code';
     button.textContent = '복사';
-    const isText = pre.dataset.language === 'text' || pre.dataset.language === 'markdown';
+    const isText = rawLang === 'text' || rawLang === 'markdown';
     button.setAttribute('aria-label', isText ? '내용 복사' : '코드 복사');
 
     const status = document.createElement('span');
@@ -108,18 +116,19 @@ if (clipboard) {
       try {
         await clipboard.writeText(pre.textContent ?? '');
         if (attempt !== copyAttempt) return;
-        status.textContent = '복사했습니다.';
+        status.textContent = '복사됨';
         resetTimer = window.setTimeout(() => {
           status.textContent = '';
         }, 2000);
       } catch {
         if (attempt !== copyAttempt) return;
-        status.textContent = '복사할 내용을 선택해 직접 복사하세요.';
+        status.textContent = '직접 선택해 복사하세요.';
       }
     });
 
     pre.before(block);
-    toolbar.append(status, button);
+    actions.append(status, button);
+    toolbar.append(lang, actions);
     block.append(toolbar, pre);
   }
 }

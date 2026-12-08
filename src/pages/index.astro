@@ -23,12 +23,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
                 </time>
                 <span>약 {getReadingTime(post.body)}분</span>
               </div>
-              <div>
+              <div class="post-list__body">
                 <h2 class="post-list__title" id={`post-${post.id}`}>{post.data.title}</h2>
                 {post.data.description && (
                   <p class="post-list__description">{post.data.description}</p>
                 )}
               </div>
+              <span class="post-list__arrow" aria-hidden="true">→</span>
             </a>
           </li>
         ))
