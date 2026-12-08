@@ -1,6 +1,7 @@
 ---
 title: 'AI 시대에는 데이터 모델링에 더 많은 시간을 써야 한다'
 pubDate: 2026-11-21
+description: 'AI 코딩이 빨라질수록 국소 최적화에 빠지기 쉽다. 설계 단계에서 실무 표준 IE 표기법과 Mermaid erDiagram으로 데이터 구조를 맞추는 방법을 정리했다.'
 mediumUrl: 'https://medium.com/@chotnt741/ai-%EC%8B%9C%EB%8C%80%EC%97%90%EB%8A%94-%EB%8D%B0%EC%9D%B4%ED%84%B0-%EB%AA%A8%EB%8D%B8%EB%A7%81%EC%97%90-%EB%8D%94-%EB%A7%8E%EC%9D%80-%EC%8B%9C%EA%B0%84%EC%9D%84-%EC%8D%A8%EC%95%BC-%ED%95%9C%EB%8B%A4-33caba07c1cc'
 ---
 

@@ -1,7 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { formatDate, getReadingTime } from '../utils/readingTime';
+import { formatDate } from '../utils/readingTime';
 
 const posts = (await getCollection('posts')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
@@ -17,19 +17,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         posts.map((post) => (
           <li class="post-list__item">
             <a href={`${base}/${post.id}/`} class="post-list__link" aria-labelledby={`post-${post.id}`}>
-              <div class="post-list__meta">
-                <time datetime={post.data.pubDate.toISOString()}>
+              <div class="post-list__row">
+                <h2 class="post-list__title" id={`post-${post.id}`}>{post.data.title}</h2>
+                <span class="post-list__dots" aria-hidden="true" />
+                <time class="post-list__date" datetime={post.data.pubDate.toISOString()}>
                   {formatDate(post.data.pubDate)}
                 </time>
-                <span>약 {getReadingTime(post.body)}분</span>
               </div>
-              <div class="post-list__body">
-                <h2 class="post-list__title" id={`post-${post.id}`}>{post.data.title}</h2>
-                {post.data.description && (
-                  <p class="post-list__description">{post.data.description}</p>
-                )}
-              </div>
-              <span class="post-list__arrow" aria-hidden="true">→</span>
+              {post.data.description && (
+                <p class="post-list__description">{post.data.description}</p>
+              )}
             </a>
           </li>
         ))

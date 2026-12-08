@@ -1,6 +1,7 @@
 ---
 title: '혁신에는 약간의 반항이 필요하다'
 pubDate: 2026-08-04
+description: '피플웨어의 "반항적인 리더십"에서 출발해, 바쁘고 KPI로 움직이는 조직 안에서 새로운 시도가 살아남는 조건을 돌아본 기록.'
 mediumUrl: 'https://medium.com/@chotnt741/%ED%98%81%EC%8B%A0%EC%97%90%EB%8A%94-%EC%95%BD%EA%B0%84%EC%9D%98-%EB%B0%98%ED%95%AD%EC%9D%B4-%ED%95%84%EC%9A%94%ED%95%98%EB%8B%A4-be6039c87150'
 ---
 

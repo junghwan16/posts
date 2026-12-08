@@ -1,6 +1,7 @@
 ---
 title: 'Go 1.25부터 automaxprocs가 필요 없어진 이유'
 pubDate: 2026-11-08
+description: '컨테이너 환경에서 automaxprocs가 필요했던 배경과, Go 1.25의 Container-aware GOMAXPROCS가 무엇을 바꿨는지 정리한다.'
 mediumUrl: 'https://medium.com/@chotnt741/go-1-25%EB%B6%80%ED%84%B0-automaxprocs%EA%B0%80-%ED%95%84%EC%9A%94-%EC%97%86%EC%96%B4%EC%A7%84-%EC%9D%B4%EC%9C%A0-efa1db0b7578'
 ---
 
