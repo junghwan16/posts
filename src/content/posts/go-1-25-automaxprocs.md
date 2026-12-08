@@ -113,12 +113,18 @@ cgroup 버전에 따라 읽는 파일이 다르다.
 
 cgroup v2에서 `cat /sys/fs/cgroup/cpu.max` 결과가 `200000 100000`이면 100ms당 200ms, 즉 CPU Limit 2다. `max 100000`이면 제한이 없다는 뜻이다.
 
-Uber가 CPU quota 2 환경에서 측정한 벤치마크를 보면 `GOMAXPROCS`가 커질수록 p99.9가 악화된다. quota에 맞춘 `GOMAXPROCS=2`는 기본값 24 대비 처리량이 약 2배 늘고 p99.9는 약 65% 줄었다.
+Uber가 내부 로드 밸런서에 CPU quota 2를 적용해 측정한 벤치마크다. `GOMAXPROCS`를 2보다 높이면 P50은 대체로 줄고, P99.9는 늘며, 처리량은 떨어졌다. quota에 맞춘 `GOMAXPROCS=2`는 기본값 24 대비 처리량이 약 2배였고 P99.9는 약 65% 낮았다.
 
-<figure>
-  <img src="/posts/images/go-automaxprocs-1.png" alt="" />
-  <figcaption>출처: <a href="https://github.com/uber-go/automaxprocs#performance">uber-go/automaxprocs - Performance</a></figcaption>
-</figure>
+| GOMAXPROCS | RPS | P50 (ms) | P99.9 (ms) |
+| --- | ---: | ---: | ---: |
+| 1 | 28,893.18 | 1.46 | 19.70 |
+| 2 (quota와 동일) | 44,715.07 | 0.84 | 26.38 |
+| 3 | 44,212.93 | 0.66 | 30.07 |
+| 4 | 41,071.15 | 0.57 | 42.94 |
+| 8 | 33,111.69 | 0.43 | 64.32 |
+| 기본값 (24) | 22,191.40 | 0.45 | 76.19 |
+
+`GOMAXPROCS`가 CPU quota를 넘겼을 때는 `cpu.stat`에 `nr_periods=42227334`, `nr_throttled=131923`, `throttled_time=88613212216618`이 기록됐다. `GOMAXPROCS`를 quota에 맞추자 스로틀링이 사라졌다. [uber-go/automaxprocs 성능 측정](https://github.com/uber-go/automaxprocs#performance)
 
 참고로 컨테이너가 아닌 일반 EC2에서는 별도 CPU quota가 없으므로 `automaxprocs`가 `GOMAXPROCS`를 바꾸지 않는다. 반대로 컨테이너가 아니어도 systemd 등으로 cgroup CPU quota를 걸어 두었다면 반영된다. 기준은 컨테이너 여부가 아니라 cgroup CPU quota 설정 여부다.
 
@@ -134,7 +140,12 @@ Go 1.25부터는 다음 세 값 중 가장 작은 값을 `GOMAXPROCS` 기본값�
 2. CPU affinity로 허용된 CPU 개수
 3. cgroup CPU quota (올림 처리, 최소값은 2)
 
-![](/posts/images/go-automaxprocs-2.png)
+| 논리 CPU | CPU Limit | GOMAXPROCS |
+| --- | --- | --- |
+| 32 | 2 | 2 |
+| 32 | 2.5 | 3 |
+| 32 | 0.5 | 2 |
+| 8 | 제한 없음 | 8 |
 
 `automaxprocs`와 두 가지 차이가 있다.
 

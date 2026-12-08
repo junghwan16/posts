@@ -1,0 +1,36 @@
+---
+type Heading = { depth: number; slug: string; text: string };
+
+interface Props {
+  headings: Heading[];
+}
+
+const { headings } = Astro.props;
+const sections: { heading: Heading; subheadings: Heading[] }[] = [];
+
+for (const heading of headings) {
+  const section = sections.at(-1);
+  if (heading.depth === 3 && section?.heading.depth === 2) {
+    section.subheadings.push(heading);
+  } else {
+    sections.push({ heading, subheadings: [] });
+  }
+}
+---
+
+<ul class="toc-list" role="list">
+  {
+    sections.map(({ heading: { slug, text }, subheadings }) => (
+      <li>
+        <a href={`#${slug}`} class="toc-list__link" data-toc-link={slug}>{text}</a>
+        {subheadings.length > 0 && (
+          <ul class="toc-list toc-list--nested" role="list">
+            {subheadings.map(({ slug, text }) => (
+              <li><a href={`#${slug}`} class="toc-list__link" data-toc-link={slug}>{text}</a></li>
+            ))}
+          </ul>
+        )}
+      </li>
+    ))
+  }
+</ul>

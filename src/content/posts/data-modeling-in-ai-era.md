@@ -32,7 +32,14 @@ ERD 도구는 [dbdiagram.io](https://dbdiagram.io), [draw.io](https://draw.io), 
 
 아래 기호들만 알면 대부분 읽을 수 있다.
 
-![](/posts/images/data-modeling-1.png)
+| 기호 | 의미 | 해석 |
+| --- | --- | --- |
+| `\|` | One | 1개 |
+| `{` | Many | 여러 개(까마귀발) |
+| `o` | Optional | 0개도 가능 |
+| `\|\|` | Exactly One | 반드시 1개 |
+| `o{` | Zero or Many | 0개 이상 |
+| `\|{` | One or Many | 1개 이상 |
 
 사용자와 게시글의 관계를 예로 들면 다음과 같다.
 
@@ -81,7 +88,7 @@ erDiagram
 [Mermaid Live Editor](https://mermaid.live/)나 Mermaid를 지원하는 에디터에 붙여 넣으면 바로 렌더링된다.
 
 <figure>
-  <img src="/posts/images/data-modeling-2.png" alt="" />
+  <img src="/posts/images/data-modeling-2.png" width="1024" height="953" loading="lazy" alt="Mermaid로 그린 블로그 ERD. 사용자는 게시글을 여러 개 쓸 수 있고, 게시글과 태그는 POST_TAG 매핑 테이블로 연결된다." />
   <figcaption>개인적으로 노션을 좋아하는데 mermaid를 너무 잘 지원하기 때문이다.</figcaption>
 </figure>
 

@@ -172,6 +172,10 @@ importers:
       astro:
         specifier: ^5.16.0
         version: 5.18.2(rollup@4.70.0)(typescript@5.9.3)
+    devDependencies:
+      rehype-raw:
+        specifier: 7.0.0
+        version: 7.0.0
 
 packages:
 

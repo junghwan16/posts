@@ -4,14 +4,10 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description?: string;
-  showProgress?: boolean;
+  mainId?: string;
 }
 
-const {
-  title,
-  description = '매우 작고 작은 블로그를 목표로 합니다.',
-  showProgress = false,
-} = Astro.props;
+const { title, description, mainId = 'top' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
@@ -20,143 +16,25 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
-    <link rel="alternate" type="application/rss+xml" title="jeff.cho" href={`${base}/rss.xml`} />
+    {description && <meta name="description" content={description} />}
+    <link rel="alternate" type="application/rss+xml" title="글 목록" href={`${base}/rss.xml`} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       rel="stylesheet"
-      as="style"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400..650&display=swap"
+    />
+    <link
+      rel="stylesheet"
       crossorigin
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
     <title>{title}</title>
-    <script is:inline>
-      (function () {
-        try {
-          var savedTheme = localStorage.getItem('reader-theme');
-          var theme =
-            savedTheme ||
-            (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-              ? 'dark'
-              : 'light');
-          document.documentElement.dataset.theme = theme;
-
-          var savedSize = localStorage.getItem('reader-size') || 'md';
-          document.documentElement.dataset.size = savedSize;
-        } catch (e) {
-          document.documentElement.dataset.theme = 'light';
-          document.documentElement.dataset.size = 'md';
-        }
-      })();
-    </script>
   </head>
   <body>
-    {
-      showProgress && (
-        <div class="reading-progress" aria-hidden="true">
-          <div class="reading-progress__bar" id="reading-progress-bar" />
-        </div>
-      )
-    }
-
-    <header class="site-header">
-      <div class="site-header__inner">
-        <nav class="site-nav" aria-label="주 메뉴">
-          <a href={`${base}/`} class="site-brand">jeff.cho</a>
-          <div class="site-nav__links">
-            <a href="https://github.com/junghwan16" class="site-nav__link">github</a>
-            <a href={`${base}/rss.xml`} class="site-nav__link">rss</a>
-          </div>
-        </nav>
-
-        <div class="reader-controls" aria-label="읽기 환경 설정">
-          <div class="control-group" role="group" aria-label="글자 크기">
-            <button type="button" class="control-btn" data-size-btn="sm" title="작게" aria-pressed="false">
-              가
-            </button>
-            <button type="button" class="control-btn" data-size-btn="md" title="보통" aria-pressed="true">
-              가
-            </button>
-            <button type="button" class="control-btn" data-size-btn="lg" title="크게" aria-pressed="false">
-              가
-            </button>
-          </div>
-
-          <div class="control-group" role="group" aria-label="화면 테마">
-            <button type="button" class="control-btn" data-theme-btn="light" title="라이트" aria-label="라이트 테마" aria-pressed="false">
-              <span class="theme-dot theme-dot--light"></span>
-            </button>
-            <button type="button" class="control-btn" data-theme-btn="sepia" title="세피아" aria-label="세피아 테마" aria-pressed="false">
-              <span class="theme-dot theme-dot--sepia"></span>
-            </button>
-            <button type="button" class="control-btn" data-theme-btn="dark" title="다크" aria-label="다크 테마" aria-pressed="false">
-              <span class="theme-dot theme-dot--dark"></span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <main class="page-main">
+    <main class="page-main" id={mainId} tabindex="-1">
       <slot />
     </main>
-
-    <script>
-      const root = document.documentElement;
-      const sizeButtons = document.querySelectorAll<HTMLButtonElement>('[data-size-btn]');
-      const themeButtons = document.querySelectorAll<HTMLButtonElement>('[data-theme-btn]');
-
-      // Visually distinguish S / M / L font size buttons
-      const sizeLabels: Record<string, string> = { sm: '0.7rem', md: '0.82rem', lg: '0.96rem' };
-      sizeButtons.forEach((btn) => {
-        const key = btn.dataset.sizeBtn;
-        if (key && sizeLabels[key]) {
-          btn.style.fontSize = sizeLabels[key];
-        }
-      });
-
-      function syncControls() {
-        const currentTheme = root.dataset.theme || 'light';
-        const currentSize = root.dataset.size || 'md';
-
-        themeButtons.forEach((btn) => {
-          btn.setAttribute('aria-pressed', String(btn.dataset.themeBtn === currentTheme));
-        });
-        sizeButtons.forEach((btn) => {
-          btn.setAttribute('aria-pressed', String(btn.dataset.sizeBtn === currentSize));
-        });
-      }
-
-      themeButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const next = btn.dataset.themeBtn;
-          if (!next) return;
-          root.dataset.theme = next;
-          try {
-            localStorage.setItem('reader-theme', next);
-          } catch {}
-          syncControls();
-        });
-      });
-
-      sizeButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const next = btn.dataset.sizeBtn;
-          if (!next) return;
-          root.dataset.size = next;
-          try {
-            localStorage.setItem('reader-size', next);
-          } catch {}
-          syncControls();
-        });
-      });
-
-      syncControls();
-    </script>
   </body>
 </html>

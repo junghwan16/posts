@@ -9,8 +9,8 @@ export async function GET(context: APIContext) {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   return rss({
-    title: 'posts — jeff.cho',
-    description: '매우 작고 작은 블로그를 목표로 합니다.',
+    title: '글 목록',
+    description: '소프트웨어 개발과 팀의 일하는 방식에 관한 새 글을 전합니다.',
     site: new URL(`${base}/`, context.site!),
     items: posts.map((post) => ({
       title: post.data.title,
