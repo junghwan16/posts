@@ -5,9 +5,9 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --page-width: 80rem;
-  --page-gutter: clamp(1.125rem, 4vw, 3rem);
+  --page-gutter: clamp(1.375rem, 5vw, 3rem);
   --index-width: 47rem;
-  --reading-width: 43rem;
+  --reading-width: 38rem;
   --toc-width: clamp(12.5rem, 16vw, 14rem);
   --toc-gap: clamp(2rem, (100% - var(--reading-width) - var(--toc-width)) / 2, 3.75rem);
 
@@ -31,6 +31,8 @@
   --code-muted: #a1a1aa;
   --code-radius: 0.625rem;
 
+  --prose-scale: 1;
+
   color-scheme: light;
   color: var(--ink);
   background: var(--background);
@@ -38,6 +40,54 @@
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Reader themes (Kindle-style paper / sepia / night) */
+
+html[data-theme='sepia'] {
+  --background: #f4ecd8;
+  --surface: #ece2c9;
+  --surface-alt: #e6dabd;
+  --ink: #3b2f22;
+  --prose-ink: #4b3b2a;
+  --secondary: #7a6a55;
+  --muted: #a08f76;
+  --line: #e0d3b6;
+  --line-strong: #cbbb98;
+  --accent: #3b2f22;
+  --selection: #e3d2a8;
+}
+
+html[data-theme='night'] {
+  --background: #151412;
+  --surface: #1e1d1a;
+  --surface-alt: #25231f;
+  --ink: #e8e4da;
+  --prose-ink: #cfcac0;
+  --secondary: #9c978c;
+  --muted: #75716a;
+  --line: #2e2c28;
+  --line-strong: #44413b;
+  --accent: #e8e4da;
+  --selection: #3a3731;
+  --code-bg: #0d0d0f;
+  --code-head-bg: #141417;
+  --code-border: #2a2a2e;
+
+  color-scheme: dark;
+}
+
+html[data-size='0'] { --prose-scale: 0.88; }
+html[data-size='1'] { --prose-scale: 0.94; }
+html[data-size='3'] { --prose-scale: 1.1; }
+html[data-size='4'] { --prose-scale: 1.22; }
+
+body {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html[data-theme='night'] .prose img {
+  filter: brightness(0.88);
 }
 
 *,
@@ -208,11 +258,19 @@ a:hover {
   align-items: start;
 }
 
+.article-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
 .article-back {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: 1.75rem;
+  min-height: 2.75rem;
   color: var(--secondary);
   font-size: 0.875rem;
   font-weight: 500;
@@ -409,8 +467,10 @@ a:hover {
 .prose {
   color: var(--prose-ink);
   font-family: var(--font-serif);
-  font-size: clamp(1.035rem, 1rem + 0.2vw, 1.09rem);
-  line-height: 1.88;
+  font-size: calc(clamp(1.0625rem, 1.02rem + 0.25vw, 1.125rem) * var(--prose-scale));
+  line-height: 1.9;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -420,7 +480,7 @@ a:hover {
 }
 
 .prose p {
-  margin: 0 0 1.4em;
+  margin: 0 0 1.3em;
 }
 
 .prose :is(h2, h3, h4, h5, h6) {
@@ -758,5 +818,176 @@ a:hover {
   .post-nav__link--next {
     grid-column: 2;
     text-align: end;
+  }
+}
+
+/* Reader settings (Aa panel) */
+
+.reader-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--secondary);
+  cursor: pointer;
+  font: 600 0.8rem/1 var(--font-serif);
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.reader-toggle__big {
+  font-size: 1.3em;
+}
+
+.reader-toggle:hover,
+.reader-toggle[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.reader-settings {
+  display: grid;
+  gap: 1rem;
+  margin: -0.75rem 0 1.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.reader-settings[hidden],
+.reader-toggle[hidden] {
+  display: none;
+}
+
+.reader-settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.reader-settings__label {
+  color: var(--secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.reader-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reader-size__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--ink);
+  cursor: pointer;
+  font: 600 0.85rem/1 var(--font-serif);
+}
+
+.reader-size__btn--big {
+  font-size: 1.2rem;
+}
+
+.reader-size__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.reader-size__meter {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.reader-size__meter > span {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.reader-size__meter > span.is-on {
+  background: var(--ink);
+}
+
+.reader-themes {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+.reader-theme {
+  min-width: 3.75rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #cfcbb9;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font: 500 0.82rem/1 var(--font-sans);
+}
+
+.reader-theme--paper {
+  background: #faf9f5;
+  color: #141413;
+}
+
+.reader-theme--sepia {
+  background: #f4ecd8;
+  color: #3b2f22;
+}
+
+.reader-theme--night {
+  border-color: #44413b;
+  background: #151412;
+  color: #e8e4da;
+}
+
+.reader-theme[aria-checked='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Kindle-style reading status (time left · percent) */
+
+.reading-status {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: calc(var(--reading-width) + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding: 0.45rem var(--page-gutter) calc(0.45rem + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.reading-status[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .reading-status {
+    transition: none;
   }
 }
