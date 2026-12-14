@@ -19,7 +19,7 @@ find all implicit invariants, formally prove them or find counterexamples
 
 며칠 뒤 Addy Osmani가 [Your Ambition is your Agent's Bottleneck](https://x.com/addyosmani/status/2128026328871952420)이라는 긴 글로 이 생각을 넓혔다. 그 글에서 가장 많이 인용된 문장은 이것이다. "Your agent is only 'good for small stuff' because that's all you've asked it to do." 에이전트가 작은 일에만 쓸모 있어 보이는 건, 우리가 작은 일만 시켜 봤기 때문이라는 말이다.
 
-> **[직접 채우기]** 이 이야기를 처음 봤을 때의 느낌이나, 평소 에이전트에게 일을 얼마나 작게 쪼개서 시켰는지에 대한 경험을 두세 문장으로.
+처음 이 이야기를 봤을 때는 충분히 가능하겠다는 생각이 먼저 들었다. 그리고 빨리 해보고 싶었다.
 
 ## 목표의 크기가 탐색의 방향을 바꾼다
 
@@ -92,7 +92,7 @@ find all implicit invariants, formally prove them or find counterexamples
 
 성능 말고도 쓸 데는 많다. 테스트가 빈약한 모듈이라면 "지금까지 고친 버그를 전부 property test로 바꿔 줘"를 던져 볼 수 있다. 오래된 서비스라면 "동작을 그대로 두고 코드를 절반으로 줄여 줘"를 시도해 볼 수 있다. 둘 다 결과를 테스트와 diff로 확인할 수 있다는 공통점이 있다.
 
-> **[직접 채우기]** 실제로 이런 프롬프트를 돌려 본 결과가 있다면 여기에. 어떤 목표를 줬고, 몇 배까지 갔고, 검증에서 무엇이 걸렸는지.
+나도 실제로 해봤다. 큰 목표를 던져서 몇십 배 개선 효과를 본 API가 여럿 있었다. 불필요한 코드를 걷어내는 데에도 매우 효과적이었다.
 
 ## 쓰지 않는 편이 나은 경우
 
@@ -110,7 +110,7 @@ find all implicit invariants, formally prove them or find counterexamples
 
 Osmani 글에서 개인적으로 가장 오래 남는 문장도 결국 이쪽이었다. "Only add zeros as fast as your checks can keep up." 목표에 0을 붙이는 속도는, 확인하는 장치가 따라올 수 있는 속도를 넘지 않아야 한다.
 
-> **[직접 채우기]** 앞으로 이걸 어디에 써 볼 생각인지, 또는 이 흐름에 대한 본인의 결론 한두 문장.
+좋은 프롬프팅은 지금도 존재하고, 끊임없이 발전시켜 나가야 하는 기술이다. 그러려면 먼저 내가 정말 필요한 게 무엇인지 잘 알아야 한다. 그리고 거기서 한 단계 더 높은 수준을 욕심낼 줄 알아야 한다.
 
 ## 참고한 글
 
