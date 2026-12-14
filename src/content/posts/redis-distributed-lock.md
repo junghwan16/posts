@@ -2,7 +2,6 @@
 title: 'Redis 분산 락은 정말 안전한가'
 pubDate: 2026-11-03
 description: '단일 인스턴스의 SPOF 한계와 Redlock의 동작 원리, 그리고 시계 점프와 프로세스 정지가 만드는 분산 락의 안전성 문제를 정리했다.'
-mediumUrl: 'https://medium.com/@chotnt741/redis-%EB%B6%84%EC%82%B0-%EB%9D%BD%EC%9D%80-%EC%A0%95%EB%A7%90-%EC%95%88%EC%A0%84%ED%95%9C%EA%B0%80-d914c256511f'
 ---
 
 Redis 공식 문서의 [Distributed Locks with Redis](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)와 Martin Kleppmann의 [How to do distributed locking](http://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)을 읽고 이해한 내용을 정리합니다.

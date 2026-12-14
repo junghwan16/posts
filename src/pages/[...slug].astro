@@ -40,46 +40,10 @@ const proseId = pageAnchor('article-prose');
 
 <Base title={post.data.title} description={post.data.description} mainId={topId}>
   <div class:list={['article-layout', { 'article-layout--with-toc': hasToc }]}>
-    <article class="article-column" data-reading-minutes={readingTime}>
-      <div class="article-topbar">
-        <a href={`${base}/`} class="article-back">
-          <span aria-hidden="true">←</span> 모든 글
-        </a>
-        <button
-          type="button"
-          class="reader-toggle"
-          aria-expanded="false"
-          aria-controls="reader-settings"
-          hidden
-        >
-          <span aria-hidden="true">가<span class="reader-toggle__big">가</span></span>
-          <span class="visually-hidden">글꼴과 배경 설정</span>
-        </button>
-      </div>
-      <div class="reader-settings" id="reader-settings" role="group" aria-label="읽기 설정" hidden>
-        <div class="reader-settings__row">
-          <span class="reader-settings__label" id="reader-size-label">글자 크기</span>
-          <div class="reader-size" role="group" aria-labelledby="reader-size-label">
-            <button type="button" class="reader-size__btn" data-size-step="-1" aria-label="글자 작게">
-              <span aria-hidden="true">가</span>
-            </button>
-            <span class="reader-size__meter" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span>
-            </span>
-            <button type="button" class="reader-size__btn reader-size__btn--big" data-size-step="1" aria-label="글자 크게">
-              <span aria-hidden="true">가</span>
-            </button>
-          </div>
-        </div>
-        <div class="reader-settings__row">
-          <span class="reader-settings__label" id="reader-theme-label">배경</span>
-          <div class="reader-themes" role="radiogroup" aria-labelledby="reader-theme-label">
-            <button type="button" role="radio" aria-checked="false" class="reader-theme reader-theme--paper" data-theme-choice="paper">흰색</button>
-            <button type="button" role="radio" aria-checked="false" class="reader-theme reader-theme--sepia" data-theme-choice="sepia">세피아</button>
-            <button type="button" role="radio" aria-checked="false" class="reader-theme reader-theme--night" data-theme-choice="night">검정</button>
-          </div>
-        </div>
-      </div>
+    <article class="article-column">
+      <a href={`${base}/`} class="article-back">
+        <span aria-hidden="true">←</span> 모든 글
+      </a>
       <header class="article-header">
         {hasToc && <a class="toc-skip" href={`#${tocTitleId}`}>목차로 이동</a>}
         <h1 class="article-title">{post.data.title}</h1>
@@ -87,13 +51,6 @@ const proseId = pageAnchor('article-prose');
           <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
           <span aria-hidden="true">·</span>
           <span>약 {readingTime}분 소요</span>
-          {
-            post.data.mediumUrl && (
-              <a href={post.data.mediumUrl} target="_blank" rel="noopener noreferrer">
-                Medium 원문 <span aria-hidden="true">↗</span><span class="visually-hidden"> (새 탭)</span>
-              </a>
-            )
-          }
         </div>
       </header>
 
@@ -135,11 +92,6 @@ const proseId = pageAnchor('article-prose');
         </div>
       </footer>
     </article>
-
-    <div class="reading-status" aria-hidden="true" hidden>
-      <span class="reading-status__left"></span>
-      <span class="reading-status__right"></span>
-    </div>
 
     {
       hasToc && (
