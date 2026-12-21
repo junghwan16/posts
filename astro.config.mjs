@@ -26,6 +26,10 @@ export default defineConfig({
   site: 'https://junghwan16.github.io',
   base: '/posts',
   markdown: {
+    remarkRehype: {
+      footnoteLabel: '각주',
+      footnoteBackLabel: '본문으로 돌아가기',
+    },
     rehypePlugins: [rehypeRaw, wrapTables],
     shikiConfig: {
       theme: 'github-dark',
