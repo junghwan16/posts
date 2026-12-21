@@ -44,4 +44,4 @@ AI 시대에 내 제품이 없다는 건 꽤 치명적일 것이다. 이 생각�
 
 내가 공감하는 문제를 찾고, 신나게 풀어보자.
 
-[^taste]: Anu Atluru, [Taste Is Eating Silicon Valley](https://www.workingtheorys.com/p/taste-is-eating-silicon-valley), 2024년 9월 19일.
+[^taste]: [폴 그레이엄, X](https://x.com/paulg/status/2022604692178522562), 2026년 2월. "AI 시대에는 취향이 더욱 중요해질 것이다. 누구나 무엇이든 만들 수 있을 때, 큰 차이는 무엇을 만들기로 선택하느냐에서 나온다."
