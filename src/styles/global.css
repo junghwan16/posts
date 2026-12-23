@@ -186,7 +186,7 @@ a {
 
 @media screen {
   [data-sky] {
-    --sky-height: 15.625rem;
+    --sky-height: 21.875rem;
   }
 
   [data-sky] .sky {
@@ -216,7 +216,7 @@ a {
 
   @media (min-width: 44rem) {
     [data-sky] {
-      --sky-height: 19.375rem;
+      --sky-height: 27.5rem;
     }
   }
 }
