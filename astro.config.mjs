@@ -4,6 +4,7 @@ import rehypeRaw from 'rehype-raw';
 import { stopOnBroken } from './src/markdown/broken.mjs';
 import { failOnBrokenMath, math, plainMathInHeadings } from './src/markdown/math.mjs';
 import { drawMermaid } from './src/markdown/mermaid.mjs';
+import { drawVisuals } from './src/markdown/visuals.mjs';
 
 function wrapTables() {
   function visit(node) {
@@ -35,7 +36,7 @@ export default defineConfig({
       footnoteLabel: '각주',
       footnoteBackLabel: '본문으로 돌아가기',
     },
-    remarkPlugins: [math],
+    remarkPlugins: [math, drawVisuals],
     rehypePlugins: [
       rehypeRaw,
       wrapTables,

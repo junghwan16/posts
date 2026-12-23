@@ -1,15 +1,17 @@
 ---
 import '../styles/global.css';
 import katexStyles from 'katex/dist/katex.min.css?url';
+import visualStyles from '../styles/visuals.css?url';
 
 interface Props {
   title: string;
   description?: string;
   mainId?: string;
   hasMath?: boolean;
+  hasVisuals?: boolean;
 }
 
-const { title, description, mainId = 'top', hasMath = false } = Astro.props;
+const { title, description, mainId = 'top', hasMath = false, hasVisuals = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
@@ -35,6 +37,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
     {hasMath && <link rel="stylesheet" href={katexStyles} />}
+    {hasVisuals && <link rel="stylesheet" href={visualStyles} />}
     <title>{title}</title>
   </head>
   <body>
