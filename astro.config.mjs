@@ -51,6 +51,8 @@ export default defineConfig({
     },
     shikiConfig: {
       theme: 'github-dark',
+      // Comments, brighter, to stay readable on the night blue of --code-bg.
+      colorReplacements: { '#6a737d': '#8d97b5' },
     },
   },
 });
