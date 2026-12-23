@@ -270,6 +270,39 @@ a {
   }
 }
 
+/* Reading list: the title links out and the note may hold links of its own, so the block isn't one link. */
+
+.reading-list__item {
+  padding-block: 1.05rem;
+}
+
+.reading-list__item + .reading-list__item {
+  margin-top: 0.55rem;
+}
+
+.reading-list__item a:hover,
+.reading-list__note a {
+  color: var(--link);
+}
+
+.reading-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.45rem;
+  margin: 0.3rem 0 0;
+  color: var(--secondary);
+  font-size: 0.8rem;
+}
+
+.reading-list__note p {
+  margin: 0;
+}
+
+.reading-list__note p + p {
+  margin-top: 0.6rem;
+}
+
 /* Article layout & header */
 
 .article-layout {

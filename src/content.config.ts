@@ -10,4 +10,15 @@ const posts = defineCollection({
   }),
 });
 
-export const collections = { posts };
+// Articles from elsewhere, listed on /reading/. The body is the note shown under the title.
+const reading = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/reading' }),
+  schema: z.object({
+    title: z.string(),
+    url: z.string().url(),
+    author: z.string(),
+    addedDate: z.coerce.date(),
+  }),
+});
+
+export const collections = { posts, reading };

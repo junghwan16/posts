@@ -1,0 +1,54 @@
+---
+import { getCollection, render } from 'astro:content';
+import SiteHeader from '../components/SiteHeader.astro';
+import Base from '../layouts/Base.astro';
+import { formatMonthDay } from '../utils/readingTime';
+
+const entries = (await getCollection('reading')).sort(
+  (a, b) => b.data.addedDate.valueOf() - a.data.addedDate.valueOf()
+);
+const articles = await Promise.all(
+  entries.map(async (entry) => ({ ...entry, Note: (await render(entry)).Content }))
+);
+
+const years: { year: number; articles: typeof articles }[] = [];
+for (const article of articles) {
+  const year = article.data.addedDate.getUTCFullYear();
+  const group = years.at(-1);
+  if (group?.year === year) group.articles.push(article);
+  else years.push({ year, articles: [article] });
+}
+---
+
+<Base title="읽을거리" description="다른 곳에서 읽고 나누고 싶은 글">
+  <div class="index-container">
+    <SiteHeader current="reading" />
+    <h1 class="visually-hidden">읽을거리</h1>
+    {
+      years.map(({ year, articles }) => (
+        <section class="post-year" aria-labelledby={`year-${year}`}>
+          <h2 class="post-year__label" id={`year-${year}`}>{year}</h2>
+          <ul class="post-list" role="list">
+            {articles.map(({ data, Note }) => (
+              <li class="reading-list__item">
+                <h3 class="post-list__title">
+                  <a href={data.url}>{data.title}</a>
+                </h3>
+                <p class="reading-list__meta">
+                  <span>{data.author}</span>
+                  <span aria-hidden="true">·</span>
+                  <time class="post-list__date" datetime={data.addedDate.toISOString()}>
+                    {formatMonthDay(data.addedDate)}
+                  </time>
+                </p>
+                <div class="post-list__description reading-list__note">
+                  <Note />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</Base>
