@@ -305,6 +305,112 @@
   display: none;
 }
 
+/* Still bars. Every group has the same columns, so all bars start and end together. */
+
+.visual .bars {
+  display: grid;
+  grid-template-columns: var(--columns);
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
+  align-items: end;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.visual .bars__title {
+  margin-bottom: 0.35rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.visual :is(.bars, .bars__note) + .bars__title {
+  margin-top: 1.3rem;
+}
+
+.visual .bars__note {
+  margin-top: 0.5rem;
+}
+
+.visual .bars__label {
+  grid-column: 1;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+.visual .bars__line {
+  position: relative;
+  grid-column: 2;
+  height: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+/* Room for the names above the bars */
+.visual .bars__line--named {
+  height: 2rem;
+}
+
+.visual .bars__text {
+  grid-column: 2;
+}
+
+.visual .bars__value {
+  grid-column: 3;
+  color: var(--secondary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.visual .bars__bar {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  gap: 1px;
+  height: 0.5rem;
+}
+
+.visual .bars__bar i {
+  flex: 1;
+  border-radius: 1rem;
+  background: var(--line-strong);
+}
+
+.visual .bars__bar--other i {
+  background: var(--line);
+}
+
+.visual .bars__bar b {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.visual .bars__scale {
+  position: relative;
+  grid-column: 2;
+  height: 1.4rem;
+  margin-top: 0.1rem;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  line-height: 1.4rem;
+}
+
+.visual .bars__scale span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.visual .bars__scale .is-first {
+  transform: none;
+}
+
+.visual .bars__scale .is-last {
+  transform: translateX(-100%);
+}
+
 @media (hover: hover) {
   .visual button:not([aria-disabled='true']):hover {
     color: var(--ink);
@@ -318,7 +424,7 @@
 }
 
 @media (forced-colors: active) {
-  .visual :is(.bar, .mark::before, .cut) {
+  .visual :is(.bar, .mark::before, .cut, .bars__bar i) {
     background: CanvasText;
   }
 }

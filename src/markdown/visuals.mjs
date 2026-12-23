@@ -1,7 +1,7 @@
 import { broken } from './broken.mjs';
 
 /**
- * ```steps and ```timeline blocks, drawn as plain HTML at build time. src/scripts/visuals.ts
+ * ```steps, ```timeline and ```bars blocks, drawn as plain HTML at build time. src/scripts/visuals.ts
  * only adds the controls, so without JavaScript a block still reads from top to bottom.
  *
  * ```steps 제목                       ```timeline 제목
@@ -13,6 +13,17 @@ import { broken } from './broken.mjs';
  * # 장면 둘                            > 0-5 다시 받음: 100부터 다시 받는다.
  * …                                  > 5-16 놓침: 100을 건너뛴다.
  * ```                                ```
+ *
+ * ```bars 제목                         A still picture. Every row shares one scale.
+ * 길이: 100ms
+ * 칸: 25                              Cuts bars into pieces this long. May be left out.
+ * 눈금: 0, 50, 100                     May be left out.
+ * # 방법 A                            Groups the rows below it. May be left out.
+ * CPU 1: 0-100 = 100ms               The value after "=" stands at the end of the row.
+ * CPU 2: 0-40 읽기, 40-100 쓰기         Bars can carry names.
+ * 쉬는 CPU: 6개                        Anything else is shown as text.
+ * > 이 묶음을 설명하는 글.
+ * ```
  */
 
 const STATES = { 대기: 'wait', '처리 중': 'work', 끝: 'done', 멈춤: 'stop', 놓침: 'lost' };
@@ -124,7 +135,80 @@ function timeline(source, title) {
   return figure('timeline', title, tracks.join(''), { length, unit, handle, start });
 }
 
-const kinds = { steps, timeline };
+/** Roughly how wide a label is in the body type, in em, so every group of rows can share its columns. */
+function widthOf(text) {
+  const wide = (letter) => (/[\u1100-\uffff]/.test(letter) ? 0.9 : /[A-Z]/.test(letter) ? 0.72 : letter === ' ' ? 0.25 : 0.6);
+  return Array.from(text, wide).reduce((sum, width) => sum + width, 0);
+}
+
+function bars(source, title) {
+  const { head, parts } = split(source);
+  const settings = {};
+  const loose = [];
+  for (const line of head) {
+    const [, name, value] = line.match(/^(길이|칸|눈금): (.+)$/) ?? [];
+    if (name) settings[name] = value;
+    else loose.push(line);
+  }
+  const [, amount, unit] = settings.길이?.match(/^([\d.]+)(.*)$/) ?? [];
+  const length = Number(amount);
+  if (!(length > 0)) throw new Error('"길이: 100ms" 같은 줄이 필요합니다.');
+  const cell = Number(settings.칸 ?? length);
+  if (!(cell > 0 && Number.isInteger(length / cell))) throw new Error(`칸이 길이에 맞지 않습니다: ${settings.칸}`);
+  const groups = [...(loose.length ? [{ lines: loose }] : []), ...parts];
+  if (groups.length === 0) throw new Error('"CPU 1: 0-100" 같은 줄이 필요합니다.');
+
+  const percent = (at) => `${Number(((at / length) * 100).toFixed(3))}%`;
+  const range = /^([\d.]+)-([\d.]+)(?: (.+))?$/;
+  let labelWidth = 0;
+  let valueWidth = 0;
+  const drawnGroups = groups.map(({ title: name, lines }) => {
+    const notes = lines.filter((line) => line.startsWith('> ')).map((line) => line.slice(2));
+    const rows = lines.filter((line) => !line.startsWith('> ')).map((line) => {
+      const [, label, content] = line.match(/^([^:]+): (.+)$/) ?? [];
+      if (!label) throw new Error(`읽을 수 없는 줄입니다: ${line}`);
+      const [drawn, value = ''] = content.split(' = ');
+      labelWidth = Math.max(labelWidth, widthOf(label));
+      valueWidth = Math.max(valueWidth, widthOf(value));
+      const pieces = drawn.split(', ').map((piece) => piece.match(range));
+      if (!pieces.every(Boolean)) {
+        if (/^[\d.]+-/.test(content)) throw new Error(`읽을 수 없는 막대입니다: ${line}`);
+        return `<p class="bars__label">${inline(label)}</p><p class="bars__text">${inline(content)}</p>`;
+      }
+      let covered = 0;
+      const drawnBars = pieces.map(([, from, to, text = ''], index) => {
+        const [begin, end] = [Number(from), Number(to)];
+        if (!(covered <= begin && begin < end && end <= length)) throw new Error(`막대가 겹치거나 길이를 넘습니다: ${line}`);
+        covered = end;
+        const count = (end - begin) / cell;
+        if (settings.칸 && !Number.isInteger(count)) throw new Error(`막대가 칸에 맞지 않습니다: ${line}`);
+        const cells = settings.칸 ? '<i></i>'.repeat(count) : '<i></i>';
+        return `<span class="bars__bar${index % 2 ? ' bars__bar--other' : ''}" style="left:${percent(begin)};width:${percent(end - begin)}">${text && `<b>${escape(text)}</b> `}${cells}</span>`;
+      });
+      const named = pieces.some(([, , , text]) => text) ? ' bars__line--named' : '';
+      return `<p class="bars__label">${inline(label)}</p><p class="bars__line${named}">${drawnBars.join('')}</p>${value && `<p class="bars__value">${inline(value)}</p>`}`;
+    });
+    if (rows.length === 0) throw new Error(`"${name}"에 막대가 없습니다.`);
+    return { name, rows, notes };
+  });
+
+  const marks = settings.눈금?.split(', ').map(Number) ?? [];
+  if (!marks.every((mark) => mark >= 0 && mark <= length)) throw new Error(`눈금이 막대 밖에 있습니다: ${settings.눈금}`);
+  const scale = marks.map((mark, index) => {
+    const side = mark === 0 ? ' class="is-first"' : mark === length ? ' class="is-last"' : '';
+    return `<span${side} style="left:${percent(mark)}">${mark}${index === marks.length - 1 ? escape(unit) : ''}</span>`;
+  });
+  const last = drawnGroups.length - 1;
+  const html = drawnGroups.map(({ name, rows, notes }, index) => {
+    const axis = index === last && scale.length ? `<p class="bars__scale" aria-hidden="true">${scale.join('')}</p>` : '';
+    return `${name ? `<p class="bars__title">${inline(name)}</p>` : ''}<div class="bars">${rows.join('')}${axis}</div>${notes.map((note) => `<p class="bars__note">${inline(note)}</p>`).join('')}`;
+  });
+  const em = (width) => `${Number(width.toFixed(2))}em`;
+  const columns = `${em(labelWidth)} minmax(0,1fr)${valueWidth ? ` ${em(valueWidth)}` : ''}`;
+  return figure('bars', title, `<div style="--columns:${columns}">${html.join('')}</div>`);
+}
+
+const kinds = { steps, timeline, bars };
 
 /** Replace the blocks before Markdown becomes HTML, while their titles are still at hand. */
 export function drawVisuals() {
