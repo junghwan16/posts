@@ -41,6 +41,13 @@ uniform float u_glow;          // light around the pointer, 0..1
 uniform vec4 u_safe;           // header text box x0,y0,x1,y1: kept smooth so it stays readable
 uniform vec4 u_drawn[12];      // stars drawn by the reader: x, y, age, seed
 uniform float u_still;
+// The day's story, see story.ts
+uniform float u_house;         // x of the house
+uniform vec3 u_ride;           // bicycle: x, direction, visibility
+uniform vec3 u_flock;          // sheep: center x, spacing, how far asleep
+uniform vec2 u_folk;           // shepherd, someone watching the stars
+uniform vec2 u_home;           // lamp, chimney smoke
+uniform vec3 u_poke;           // last tap on the hill: x, y, age
 
 float star(vec2 p,float r,float seed){
   float n=(vn(p*.22+seed*9.+floor(u_time*5.)*.37*(1.-u_still))-.5)*r*.20;
@@ -68,8 +75,16 @@ float cloud(vec2 p,float s){
   d=max(d,p.y-10.);
   return d*s;
 }
+float pathY(float x){
+  float away=smoothstep(u_house,u_house+110.,x);
+  return hillY(x,0.)+mix(3.,13.,away)+2.5*sin(x*.045)*away;
+}
+// Paints one part of a figure and remembers where, so the paper grain leaves figures whole.
+void fig(inout vec4 c,inout float ink,vec3 col,float d,float a){
+  a*=inside(d,.62);over(c,col,a);ink=max(ink,a);
+}
 void main(){
-  vec2 p=frag();vec4 c=vec4(0.);
+  vec2 p=frag();vec4 c=vec4(0.);float ink=0.;
   float W=u_res.x,H=u_res.y,beat=floor(u_time*5.)*(1.-u_still);
   vec2 safeC=.5*(u_safe.xy+u_safe.zw),safeR=.5*(u_safe.zw-u_safe.xy);
   float safe=1.-smoothstep(0.,1.,length(max(abs(p-safeC)-safeR,0.)/vec2(90.,34.)));
@@ -185,7 +200,32 @@ void main(){
   float ma=inside(ya-p.y,1.2);
   over(c,u_hillA*.93,open*ma*.95);
   over(c,mix(u_hillA,u_low,.24),open*ma*lay(wax(p,-.5,8.,31.)*.92,p)*.8);
-  float hx=W<700.?W*.20:W*.5-300.,hy=hillY(hx,0.);
+  float hx=u_house,hy=hillY(hx,0.),dim=mix(1.,.62,u_night);
+  // Path from the house over the hill
+  float road=inside(abs(p.y-pathY(p.x)-(vn(p*.12)-.5)*2.)-mix(2.,3.4,smoothstep(hx,W,p.x)),1.)*smoothstep(hx+1.,hx+5.,p.x)*step(p.x,W*.9);
+  over(c,mix(vec3(.93,.83,.63),u_low,.18)*mix(1.,.52,u_night),open*road*(.45+.5*lay(wax(p,.1,4.,17.)*1.1,p)));
+
+  // Someone on a bicycle
+  vec2 b=p-vec2(u_ride.x,pathY(u_ride.x)+1.);
+  if(u_ride.z>.5&&dot(b,b)<1600.){
+    float lean=atan(pathY(u_ride.x+4.)-pathY(u_ride.x-4.),8.);
+    b=rot(lean)*b;b.x*=u_ride.y;b=b/.84+(vec2(vn(p*.4+beat),vn(p*.4+beat+9.))-.5)*.7;
+    float turn=u_ride.x*u_ride.y*.17;
+    vec2 back=vec2(-7.4,-5.),front=vec2(7.4,-5.),pedal=2.5*vec2(cos(turn),sin(turn))+vec2(-.4,-5.);
+    vec3 iron=vec3(.23,.20,.27)*mix(1.,.8,u_night);
+    fig(c,ink,iron,abs(length(b-back)-4.5)-.62,open);
+    fig(c,ink,iron,abs(length(b-front)-4.5)-.62,open);
+    vec2 hip=vec2(-3.4,-13.2),knee=(hip+pedal)*.5+vec2(2.6,-.6);
+    float frame=min(min(seg(b,back,vec2(-2.8,-10.6)),seg(b,vec2(-2.8,-10.6),vec2(5.4,-11.2))),min(seg(b,vec2(-.4,-5.),vec2(5.4,-11.2)),seg(b,vec2(4.8,-13.4),front)));
+    fig(c,ink,vec3(.84,.27,.22)*dim,min(frame,seg(b,back,vec2(-.4,-5.)))-.72,open);
+    fig(c,ink,vec3(.24,.32,.50)*dim,min(seg(b,hip,knee),seg(b,knee,pedal))-1.15,open);
+    fig(c,ink,vec3(.96,.74,.28)*dim,min(seg(b,hip,vec2(-.2,-20.))-2.2,seg(b,vec2(.2,-18.6),vec2(5.,-13.8))-.95),open);
+    fig(c,ink,vec3(.86,.35,.38)*dim,seg(b,vec2(-1.,-21.2),vec2(-7.5,-21.6+1.3*sin(u_time*7.+b.x*.5)))-.85,open); // scarf
+    fig(c,ink,vec3(.98,.82,.69)*dim,length(b-vec2(1.,-24.4))-2.7,open);
+    fig(c,ink,vec3(.33,.22,.19)*dim,max(length(b-vec2(.6,-25.))-3.,b.y+24.9),open);
+    vec2 beam=b-vec2(8.,-11.);
+    over(c,vec3(1.,.88,.52),open*u_night*step(0.,beam.x)*exp(-beam.x/11.)*inside(abs(beam.y-beam.x*.25)-1.-beam.x*.30,1.5)*.7);
+  }
   // Trees
   for(int i=0;i<3;i++){
     float fi=float(i),tx=hx+mix(44.,118.,h11(fi*3.+1.))+fi*9.;
@@ -198,7 +238,6 @@ void main(){
   // House
   vec2 q=p-vec2(hx,hy-6.);q+=(vec2(vn(p*.2),vn(p*.2+9.))-.5)*1.8;
   if(abs(q.x)<30.&&abs(q.y)<44.){
-    float dim=mix(1.,.62,u_night);
     float chim=box(q-vec2(8.,-22.),vec2(2.6,6.));
     over(c,vec3(.55,.32,.30)*dim,open*inside(chim,.9));
     float wall=box(q-vec2(0.,-3.),vec2(13.,9.5));
@@ -207,18 +246,96 @@ void main(){
     over(c,vec3(.80,.36,.29)*dim,open*inside(roof,.9)*(.70+.30*lay(wax(p,.2,3.6,8.)*1.1,p)));
     float win=box(q-vec2(-4.5,-4.),vec2(3.4,3.4));
     float flick=.9+.1*sin(beat*1.3);
-    over(c,mix(vec3(.55,.72,.84),vec3(1.,.86,.42)*flick,u_night),open*inside(win,.7));
+    over(c,mix(vec3(.55,.72,.84)*mix(1.,.42,u_night),vec3(1.,.86,.42)*flick,u_home.x),open*inside(win,.7));
     over(c,vec3(.50,.30,.26)*dim,open*inside(box(q-vec2(5.5,-.5),vec2(2.7,7.)),.7));
   }
   float wd=length(q-vec2(-4.5,-4.));
-  over(c,vec3(1.,.80,.40),open*u_night*exp(-wd/9.)*.34);
+  over(c,vec3(1.,.80,.40),open*u_home.x*u_night*exp(-wd/9.)*.34);
+  // Smoke from the chimney
+  for(int i=0;i<5;i++){
+    float age=fract(u_time*.075+float(i)*.2);
+    vec2 at=vec2(hx+8.+age*20.+3.*sin(age*7.+float(i)),hy-35.-age*36.);
+    float puff=length(p-at)-2.-age*5.5+(vn(p*.35+float(i))-.5)*3.;
+    over(c,mix(vec3(.97,.95,.93),vec3(.62,.66,.86),u_night),open*u_home.y*inside(puff,1.)*(1.-age)*smoothstep(0.,.12,age)*(.35+.5*lay(.62,p)));
+  }
+
+  // Someone sitting on the hill to watch the stars
+  vec2 sit=p-vec2(hx-30.,hillY(hx-30.,0.)+2.);
+  if(u_folk.y>.5&&abs(sit.x)<26.&&abs(sit.y)<26.){
+    sit+=(vec2(vn(p*.4),vn(p*.4+9.))-.5)*.8;
+    vec3 coat=vec3(.80,.42,.40)*.86;
+    fig(c,ink,vec3(.45,.53,.76),min(seg(sit,vec2(0.,-1.6),vec2(5.4,-4.4)),seg(sit,vec2(5.4,-4.4),vec2(8.,-.6)))-1.2,open);
+    fig(c,ink,coat,seg(sit,vec2(0.,-2.4),vec2(-1.6,-8.4))-2.6,open);
+    fig(c,ink,coat*.86,seg(sit,vec2(-1.8,-7.6),vec2(-5.6,-1.4))-.95,open);
+    fig(c,ink,vec3(.86,.70,.60),length(sit-vec2(-2.4,-13.4))-2.6,open);
+    fig(c,ink,vec3(.30,.21,.22),max(length(sit-vec2(-2.7,-13.8))-2.9,(sit.x+2.3)*.8+(sit.y+13.6)*.6),open);
+    // The dog, curled up alongside
+    vec2 z=sit-vec2(-14.,-1.6);
+    fig(c,ink,vec3(.60,.42,.28)*.8,min(length(z*vec2(.72,1.))-2.9+.25*sin(u_time*1.6),length(z-vec2(3.6,.4))-1.7),open);
+  }
+  // Sheep
+  float asleep=u_flock.z,gap=u_flock.y;
+  for(int i=0;i<6;i++){
+    float fi=float(i),k=h11(fi*2.3+5.),k2=h11(fi*5.1+2.);
+    float stroll=sin(u_time*(.10+.05*k)+fi*2.4)*(1.-asleep);
+    float x=u_flock.x+(fi-2.5)*gap+(k-.5)*8.+stroll*9.;
+    float y=hillY(x,0.)+24.+mod(fi*7.,16.)+k2*3.;
+    float near=1.-smoothstep(24.,52.,length(vec2(x,y)-u_poke.xy));
+    y-=abs(sin(u_poke.z*6.2832))*7.*near*step(u_poke.z,1.)*(1.-asleep);
+    vec2 s=p-vec2(x,y);
+    if(dot(s,s)>340.)continue;
+    float face=cos(u_time*(.10+.05*k)+fi*2.4)>0.?1.:-1.;if(asleep>.5)face=k>.5?1.:-1.;
+    s.x*=face;s=s/(.82+.16*k2)+(vec2(vn(p*.4+beat*.3),vn(p*.4+beat*.3+9.))-.5)*.6;
+    float graze=smoothstep(-.2,.3,sin(u_time*(.35+.2*k2)+fi*1.9))*(1.-asleep);
+    float step_=sin(u_time*5.+fi)*.9*abs(cos(u_time*(.10+.05*k)+fi*2.4))*(1.-graze);
+    vec3 dark=vec3(.27,.23,.27)*mix(1.,.8,u_night),wool=mix(vec3(1.,.98,.93),vec3(.66,.70,.88),u_night);
+    if(asleep<.5){
+      float legs=min(min(seg(s,vec2(-3.6,-4.),vec2(-3.8+step_,0.)),seg(s,vec2(-2.,-4.),vec2(-1.8-step_,0.))),min(seg(s,vec2(2.,-4.),vec2(1.9+step_,0.)),seg(s,vec2(3.6,-4.),vec2(3.8-step_,0.))));
+      fig(c,ink,dark,legs-.62,open);
+    }
+    vec2 w=s-vec2(0.,mix(-6.2,-3.6,asleep));
+    float puffs=length(w*vec2(.66,1.))-3.5-.75*abs(sin(atan(w.y,w.x*.66)*3.5+fi));
+    fig(c,ink,wool,puffs,open);
+    over(c,wool*vec3(.82,.84,.90),open*inside(puffs+.4,.6)*smoothstep(-.4,2.6,w.y)*.75);
+    vec2 nose=mix(vec2(6.2,-8.),vec2(7.,-1.9),graze);nose=mix(nose,vec2(5.8,-3.),asleep);
+    fig(c,ink,dark,length((s-nose)*vec2(.86,1.))-1.9,open);
+    fig(c,ink,dark,seg(s,nose+vec2(-1.2,-1.2),nose+vec2(-2.8,-1.))-.55,open);
+  }
+
+  // The shepherd and the dog
+  if(u_folk.x>.5){
+    float x=u_flock.x-gap*3.1-4.+4.*sin(u_time*.13),y=hillY(x,0.)+30.;
+    vec2 m=p-vec2(x,y);
+    if(abs(m.x)<16.&&abs(m.y)<32.){
+      m=m/.95+(vec2(vn(p*.4+beat*.3),vn(p*.4+beat*.3+9.))-.5)*.7;
+      fig(c,ink,vec3(.55,.38,.25)*dim,min(seg(m,vec2(6.6,0.),vec2(6.2,-17.)),abs(length(m-vec2(4.6,-17.4))-1.7)+step(-17.2,m.y)*3.)-.55,open);
+      fig(c,ink,vec3(.30,.27,.33)*dim,min(seg(m,vec2(-1.3,-4.),vec2(-1.5,0.)),seg(m,vec2(1.3,-4.),vec2(1.5,0.)))-.9,open);
+      float coat=max(abs(m.x)-1.9-(m.y+13.)*.22,max(m.y+3.2,-m.y-13.4));
+      fig(c,ink,vec3(.30,.50,.62)*dim,min(coat,seg(m,vec2(1.2,-11.6),vec2(6.2,-9.6))-.95),open);
+      fig(c,ink,vec3(.98,.82,.69)*dim,length(m-vec2(.2,-15.8))-2.5,open);
+      fig(c,ink,vec3(.92,.74,.36)*dim,min(seg(m,vec2(-4.4,-17.2),vec2(4.6,-17.2))-.75,box(m-vec2(.1,-18.7),vec2(2.3,1.5))),open);
+    }
+    float run=sin(u_time*.31),dx=u_flock.x+run*gap*3.3,dy=hillY(dx,0.)+37.+2.*cos(u_time*.31);
+    vec2 d=p-vec2(dx,dy);
+    if(abs(d.x)<14.&&abs(d.y)<16.){
+      d.x*=cos(u_time*.31)>0.?1.:-1.;d=d/.92;
+      float trot=sin(u_time*11.)*1.5*smoothstep(.15,.5,abs(cos(u_time*.31)));
+      vec3 fur=vec3(.62,.41,.25)*dim;
+      float legs=min(min(seg(d,vec2(-3.2,-3.6),vec2(-3.4+trot,0.)),seg(d,vec2(-2.2,-3.6),vec2(-2.2-trot,0.))),min(seg(d,vec2(2.4,-3.6),vec2(2.4-trot,0.)),seg(d,vec2(3.2,-3.6),vec2(3.4+trot,0.))));
+      fig(c,ink,fur*.8,legs-.6,open);
+      fig(c,ink,fur,min(seg(d,vec2(-3.,-4.6),vec2(3.,-4.8))-1.6,min(length(d-vec2(5.2,-7.))-1.75,seg(d,vec2(5.4,-6.7),vec2(7.4,-6.4))-.7)),open);
+      fig(c,ink,fur*.7,min(seg(d,vec2(4.4,-8.),vec2(3.6,-6.4)),seg(d,vec2(-4.2,-5.2),vec2(-6.4,-8.+sin(u_time*9.))))-.7,open);
+    }
+  }
+
   float mb=inside(yb-p.y,1.2);
+  ink*=1.-mb;
   over(c,u_hillB*.95,open*mb*.84);
   over(c,mix(u_hillB,u_low,.20),open*mb*lay(wax(p,.42,9.,43.)*.92,p)*.8);
   over(c,u_hillB*.72,open*mb*lay(wax(p+9.,-.9,14.,51.)*.66,p)*.55);
 
   // Bare paper where the wax missed, more so lower down
-  float bare=(1.-safe)*(1.-lay(.86-.34*smoothstep(.72,1.,p.y/H),p));
+  float bare=(1.-safe)*(1.-ink)*(1.-lay(.86-.34*smoothstep(.72,1.,p.y/H),p));
   c*=1.-bare*.55;
   c.rgb*=mix(1.,mix(.70,.94,u_night),u_dark);              // dim the day sky in dark mode
   gl_FragColor=c;

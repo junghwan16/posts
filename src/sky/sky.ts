@@ -1,5 +1,6 @@
 import fragment from './sky.frag.glsl?raw';
 import { headerColors, skyAt } from './palette';
+import { storyAt } from './story';
 
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const OPENING_MS = 2100;
@@ -92,6 +93,7 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
   let width = 0;
   let height = 0;
   let pointer = [-999, -999];
+  let poke = { x: -999, y: -999, at: -Infinity };
   let glow = 0;
   let glowTarget = 0;
   let lastFrame = 0;
@@ -158,6 +160,13 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
         return star ? [star.x, star.y, still ? 9 : (now - star.born) / 1000, star.seed] : [0, 0, 0, 0];
       }).flat()
     );
+    const story = storyAt(hour, time, width, still);
+    set('u_house', story.house);
+    set('u_ride', ...story.ride);
+    set('u_flock', ...story.flock);
+    set('u_folk', ...story.folk);
+    set('u_home', ...story.home);
+    set('u_poke', poke.x, poke.y, still ? 9 : Math.min(9, (now - poke.at) / 1000));
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
 
     if (still) return 60_000;
@@ -167,9 +176,10 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
       open < 1 ||
       Math.abs(glow - glowTarget) > 0.02 ||
       stars.some((star) => now - star.born < 1100) ||
+      now - poke.at < 1100 ||
       (sky.night > 0.01 && cycle > 3.8 && cycle < 5.8);
-    // At rest the drawing only shimmers five times a second, like hand-drawn animation.
-    return busy ? 0 : 200;
+    // Otherwise it moves in few frames, like hand-drawn animation: more while the hill is awake.
+    return busy ? 0 : story.folk[0] || story.ride[2] ? 80 : 200;
   }
 
   function schedule() {
@@ -201,11 +211,16 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     glowTarget = 0;
     schedule();
   });
-  // At night, a tap on the sky draws a star there.
+  // A tap on the hill makes the sheep nearby hop. At night, a tap on the sky draws a star there.
   window.addEventListener('click', (event) => {
     const y = event.clientY + window.scrollY;
-    if (y > height * 0.86 || skyAt(currentHour()).night < 0.5) return;
-    if (event.target instanceof Element && event.target.closest('a, button')) return;
+    if (y > height || (event.target instanceof Element && event.target.closest('a, button'))) return;
+    if (y > height * 0.72) {
+      poke = { x: event.clientX, y, at: performance.now() };
+      schedule();
+      return;
+    }
+    if (skyAt(currentHour()).night < 0.5) return;
     stars.push({ x: event.clientX, y, born: performance.now(), seed: Math.random() });
     if (stars.length > MAX_STARS) stars.shift();
     schedule();
