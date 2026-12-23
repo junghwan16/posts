@@ -21,7 +21,7 @@ function ride(time: number, from: number, to: number, speed: number, rest: numbe
 
 /**
  * A day in the valley. Smoke rises at breakfast, the flock goes out with its shepherd and dog,
- * bicycles go between the house and the village, a child flies a kite and a balloon drifts over.
+ * bicycles go between the house and the village, a child flies a kite and birds pass over.
  * Everyone comes home at sunset and the windows light up one by one. At night the sheep sleep,
  * the last train passes and someone watches the stars. The lamps go out before midnight.
  */
@@ -41,7 +41,6 @@ export function storyAt(hour: number, time: number, width: number, height: numbe
 
   // The train passes every 24 seconds, hidden by a hill at either end.
   const train = still ? 0.45 : (time % 24) / 13;
-  const flight = still ? 0.62 : (time / 80 + 0.18) % 1;
   const flock = still ? 0.55 : (time % 19) / 12;
 
   return {
@@ -70,7 +69,6 @@ export function storyAt(hour: number, time: number, width: number, height: numbe
       Math.max(during(6.4, 9, hour), during(12, 13.4, hour), during(18, 21.5, hour)),
     ],
     train: [lerp(width * 0.16, width * 0.88 + 80, train), flag(train < 1 && (hour < 1 || hour > 5))],
-    balloon: [lerp(-60, width + 60, flight), height * (0.35 + 0.035 * Math.sin(time * 0.35)), during(8.5, 17.6, hour)],
     birds: [
       lerp(-60, width + 160, flock),
       height * (0.3 + 0.05 * Math.sin(flock * 5)),

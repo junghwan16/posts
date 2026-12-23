@@ -15,7 +15,6 @@ uniform vec3 u_folk;       // shepherd, child with a kite, someone watching the 
 uniform vec4 u_lamps;      // windows of the four houses
 uniform vec2 u_smoke;      // chimneys of the house and of the village
 uniform vec2 u_train;      // x, visibility
-uniform vec3 u_balloon;    // x, y, visibility
 uniform vec3 u_birds;      // x, y, visibility
 
 float beat;
@@ -103,20 +102,6 @@ void drawSky(inout vec4 c,vec2 p,float safe){
         d=max(d,q.y-10.)*s+(vn(p*.12+fi-at*.1)-.5)*5.;
         over(c,mix(vec3(1.,.99,.97),u_low,.12+.18*far),inside(d,1.5)*u_cloud*(.34+.62*lay(wax(p-at,.12,7.,fi)*1.05,p-at))*show);
       }
-    }
-  }
-  // Hot-air balloon
-  if(u_balloon.z>.01){
-    vec2 q=(p-u_balloon.xy)/u_scale;q=rot(.05*sin(u_time*.7))*q;
-    if(abs(q.x)<26.&&abs(q.y)<44.){
-      float env=max(length(q)-18.,abs(q.x)+q.y*.62-17.6);
-      float a=u_balloon.z*show,strip=floor(q.x/sqrt(max(1.-q.y*q.y/420.,.08))/7.2+.5);
-      vec3 col=mod(strip,2.)<.5?vec3(.90,.36,.30):vec3(.99,.86,.58);
-      fig(c,vec3(.45,.33,.26),min(seg(q,vec2(-6.,15.),vec2(-3.4,27.)),seg(q,vec2(6.,15.),vec2(3.4,27.)))-.5,a);
-      fig(c,col*(.86+.14*lay(.62,p)),env,a);
-      fig(c,vec3(.66,.44,.27),box(q-vec2(0.,29.),vec2(4.2,3.2)),a);
-      fig(c,vec3(.98,.82,.69),length(q-vec2(-.6,23.6))-1.8,a);
-      over(c,vec3(1.,.72,.30),a*exp(-length(q-vec2(0.,18.))/3.)*(.5+.5*sin(u_time*9.))*.8);
     }
   }
   // Birds

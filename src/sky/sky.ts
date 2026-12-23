@@ -222,7 +222,6 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     set('u_lamps', ...story.lamps);
     set('u_smoke', ...story.smoke);
     set('u_train', ...story.train);
-    set('u_balloon', ...story.balloon);
     set('u_birds', ...story.birds);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
