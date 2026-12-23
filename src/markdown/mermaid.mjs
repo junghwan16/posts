@@ -4,7 +4,7 @@ import { broken } from './broken.mjs';
 // mermaid font-table PretendardVariable.ttf --weight 400,700 --alias Pretendard
 import pretendard from './pretendard.json' with { type: 'json' };
 
-/** One quiet tone, in the colors global.css gives the page. */
+/** In the colors global.css gives the page. */
 function painter(theme, { background, surface, tint, ink, line, border, pie }) {
   const mermaid = createMermaid();
   mermaid.initialize({
@@ -44,22 +44,22 @@ function painter(theme, { background, surface, tint, ink, line, border, pie }) {
 
 const light = painter('redux', {
   background: '#faf8f4',
-  surface: '#f2efe8',
-  tint: '#ece8df',
-  ink: '#1f1f1f',
-  line: '#666360',
-  border: '#8f8b84',
-  pie: ['#d3cec2', '#e9e3d3', '#c0b8a5', '#ece8df', '#b3ada2', '#ddd5c1'],
+  surface: '#edf2e1',
+  tint: '#fbeec6',
+  ink: '#2a2930',
+  line: '#66625f',
+  border: '#8aa07f',
+  pie: ['#aecb95', '#f4d182', '#97bfda', '#eaa28b', '#cbabc8', '#ddcba6'],
 });
 
 const dark = painter('redux-dark', {
   background: '#171512',
-  surface: '#211e1a',
-  tint: '#29261f',
+  surface: '#20251c',
+  tint: '#3a331b',
   ink: '#efebe3',
   line: '#a8a298',
-  border: '#7e786e',
-  pie: ['#5a5348', '#3d382f', '#6d6455', '#2e2a24', '#4a443a', '#403b33'],
+  border: '#6f8567',
+  pie: ['#3f5a39', '#6b5522', '#2f4c66', '#743f30', '#553a55', '#574a30'],
 });
 
 function textOf(node) {

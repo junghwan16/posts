@@ -1,0 +1,9 @@
+---
+// The valley from the index, in one still picture, for the end of a post. Night falls with dark mode.
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<picture class="meadow" aria-hidden="true">
+  <source srcset={`${base}/images/meadow/night.webp`} media="(prefers-color-scheme: dark)" />
+  <img src={`${base}/images/meadow/day.webp`} width="2000" height="330" alt="" loading="lazy" decoding="async" />
+</picture>

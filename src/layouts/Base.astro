@@ -27,7 +27,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Serif+KR:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Batang:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
     />
     <link
       rel="stylesheet"
@@ -41,5 +41,6 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <main class="page-main" id={mainId} tabindex="-1">
       <slot />
     </main>
+    <slot name="end" />
   </body>
 </html>

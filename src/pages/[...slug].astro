@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+import Meadow from '../components/Meadow.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import TocList from '../components/TocList.astro';
 import Base from '../layouts/Base.astro';
@@ -101,6 +102,8 @@ const proseId = pageAnchor('article-prose');
       )
     }
   </div>
+
+  <Meadow slot="end" />
 
   <script>
     import '../scripts/article';
