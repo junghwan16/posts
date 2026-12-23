@@ -6,12 +6,14 @@
   /* Dates and years: digits in mono, Hangul in Pretendard. */
   --font-meta: 'IBM Plex Mono', var(--font-sans);
 
-  --page-width: 80rem;
+  --page-width: 88rem;
   --page-gutter: clamp(1.375rem, 5vw, 3rem);
-  --index-width: 47rem;
-  --reading-width: 38rem;
+  /* The index and posts share one width, so the header stays put between pages. */
+  --index-width: 45rem;
+  --reading-width: 45rem;
   --toc-width: clamp(12.5rem, 16vw, 14rem);
-  --toc-gap: clamp(2rem, (100% - var(--reading-width) - var(--toc-width)) / 2, 3.75rem);
+  /* Shrinks first, so the text stays centered as long as the contents fit beside it. */
+  --toc-gap: clamp(2rem, (100% - var(--reading-width)) / 2 - var(--toc-width), 3.75rem);
 
   --background: #faf8f4;
   --surface: #f2efe8;
