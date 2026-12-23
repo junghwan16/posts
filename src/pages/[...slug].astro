@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Meadow from '../components/Meadow.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import TocList from '../components/TocList.astro';
+import Visuals from '../components/Visuals.astro';
 import Base from '../layouts/Base.astro';
 import { formatDate, getReadingTime } from '../utils/readingTime';
 
@@ -109,11 +110,5 @@ const proseId = pageAnchor('article-prose');
   <script>
     import '../scripts/article';
   </script>
-  {
-    hasVisuals && (
-      <script>
-        import '../scripts/visuals';
-      </script>
-    )
-  }
+  {hasVisuals && <Visuals />}
 </Base>
