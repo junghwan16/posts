@@ -1,48 +1,11 @@
-/* Blocks drawn by src/markdown/visuals.mjs. Loaded only on posts that use one. */
-
-.visual {
-  --panel: #e3edf2;
-  --paper: #fffdf8;
-  --piece-wait: #e6e1d6;
-  --piece-work: #a9d0ea;
-  --piece-done: #b9d6a3;
-  --piece-stop: #d5cfc4;
-  --piece-lost: #efab98;
-  --piece-again: #f5d785;
-  --on-red: #fff;
-  /* Specks of paper showing through the crayon */
-  --grain: url('/images/crayon/grain-light.png');
-}
-
-.visual--timeline {
-  --panel: #e9f0da;
-}
-
-@media (prefers-color-scheme: dark) {
-  .visual {
-    --panel: #1c2433;
-    --paper: #24211c;
-    --piece-wait: #35312a;
-    --piece-work: #2c5371;
-    --piece-done: #3d5c37;
-    --piece-stop: #45403a;
-    --piece-lost: #7d3a2b;
-    --piece-again: #6d5620;
-    --on-red: #221310;
-    --grain: url('/images/crayon/grain-dark.png');
-  }
-
-  .visual--timeline {
-    --panel: #20281c;
-  }
-}
+/*
+ * Blocks drawn by src/markdown/visuals.mjs. Loaded only on posts that use one.
+ * They sit on the page like the text around them. Color only marks what is lost and when a commit runs.
+ */
 
 .prose .visual {
-  margin: 2rem 0;
-  padding: clamp(1.1rem, 4vw, 1.6rem);
-  border-radius: 1.6rem 1.1rem 1.8rem 1rem / 1.1rem 1.7rem 1rem 1.5rem;
-  background: var(--panel);
-  font-size: 1rem;
+  margin: 2.6rem 0;
+  font-size: 0.9375rem;
   line-height: 1.65;
 }
 
@@ -53,44 +16,26 @@
   list-style: none;
 }
 
-.visual .visual__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 2.75rem;
-  margin-bottom: 0.6rem;
-}
-
 .visual .visual__title {
-  color: var(--ink);
-  font: 700 1.375rem/1.3 var(--font-hand);
-  text-wrap: balance;
+  margin-bottom: 0.9rem;
+  color: var(--secondary);
 }
 
 .visual button {
+  height: 2.75rem;
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--secondary);
+  font: inherit;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-.visual .visual__play {
-  flex: none;
-  min-width: 5rem;
-  min-height: 2.75rem;
-  padding: 0.3rem 1rem;
-  border-radius: var(--wobble);
-  background: var(--crayon-red);
-  color: var(--on-red);
-  font: 700 1.1875rem/1.2 var(--font-hand);
 }
 
 /* Scenes: a list without JavaScript, one at a time with it. All share one cell, so the height never jumps. */
 
 .visual .scene + .scene {
-  margin-top: 1.6rem;
+  margin-top: 1.75rem;
 }
 
 .visual.is-live .stage {
@@ -112,159 +57,112 @@
 
 .visual :is(.scene__title, .track__title) {
   color: var(--ink);
-  font-weight: 700;
-  line-height: 1.5;
+  font-weight: 600;
 }
 
 .visual .scene__number {
-  display: inline-block;
-  min-width: 1.2em;
-  color: var(--crayon-red);
-  font: 700 1.25rem/1 var(--font-hand);
-}
-
-.visual .scene__text {
-  margin-top: 0.9rem;
-}
-
-.visual .boxes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 0.75rem;
-}
-
-.visual .box {
-  flex: 1 1 7rem;
-  min-width: 0;
-  padding: 0.7rem 0.95rem 0.8rem;
-  border-radius: var(--wobble);
-  background: var(--paper);
-}
-
-.visual .box--wide {
-  flex-basis: 100%;
-}
-
-.visual .box dt {
+  margin-right: 0.35em;
   color: var(--secondary);
-  font: 700 1.0625rem/1.4 var(--font-hand);
+  font-weight: 400;
 }
 
-.visual .value {
-  display: inline-block;
-  color: var(--ink);
-  font: 700 1.625rem/1.35 var(--font-hand);
+/* The numbers below already say it. */
+.visual.is-live .scene__number {
+  display: none;
 }
 
-.visual .value--lost {
-  color: var(--crayon-red);
+.visual .values {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  row-gap: 0.45rem;
+  margin: 0.8rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.visual .values dt {
+  color: var(--secondary);
 }
 
 .visual .value.is-changed {
-  margin-left: -0.4em;
-  padding: 0 0.4em;
-  border-radius: var(--wobble);
-  background: var(--piece-again) var(--grain);
   color: var(--ink);
+  font-weight: 700;
 }
 
-.visual .value--lost.is-changed {
-  background-color: var(--piece-lost);
+.visual .value.value--lost {
+  color: var(--crayon-red);
 }
 
 .visual .pieces {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.15rem;
+  display: grid;
+  grid-auto-columns: minmax(0, 6rem);
+  grid-auto-flow: column;
+  line-height: 1.5;
 }
 
 .visual .piece {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0.4rem 0.25rem 0.5rem;
-  border-radius: 0.9rem 0.6rem 1rem 0.5rem / 0.6rem 1rem 0.5rem 0.9rem;
-  background: var(--piece-wait) var(--grain);
-  color: var(--ink);
-  font: 700 1.0625rem/1.25 var(--font-hand);
-  text-align: center;
+  color: var(--secondary);
 }
 
 .visual .piece__label {
   display: block;
-  font-size: 1.625rem;
-  line-height: 1.2;
 }
 
-.visual .piece--work {
-  background-color: var(--piece-work);
-}
-
-.visual .piece--done {
-  background-color: var(--piece-done);
-}
-
-.visual .piece--stop {
-  background-color: var(--piece-stop);
+.visual :is(.piece--work, .piece--done) {
+  color: var(--ink);
 }
 
 .visual .piece--lost {
-  background-color: var(--piece-lost);
+  color: var(--crayon-red);
 }
 
 .visual .piece--lost .piece__label {
   text-decoration: line-through;
-  text-decoration-thickness: 3px;
 }
 
 .visual .visual__bar {
   display: flex;
-  justify-content: center;
-  gap: 0.15rem;
-  margin-top: 1rem;
+  margin: 0.35rem 0 0 -0.75rem;
 }
 
 .visual :is(.visual__dot, .visual__turn) {
-  flex: 0 1 2.75rem;
+  flex: 0 1 2.25rem;
   min-width: 0;
-  height: 2.75rem;
-  border-radius: 1.3rem 1.1rem 1.4rem 1.05rem / 1.1rem 1.35rem 1.05rem 1.3rem;
-  color: var(--secondary);
-  font: 700 1.375rem/1 var(--font-hand);
 }
 
 .visual .visual__dot[aria-current='step'] {
-  background: var(--piece-again) var(--grain);
   color: var(--ink);
+  font-weight: 700;
 }
 
 .visual .visual__turn[aria-disabled='true'] {
-  opacity: 0.35;
+  opacity: 0.4;
   cursor: default;
+}
+
+.visual .visual__play {
+  margin-left: auto;
+  padding-left: 0.75rem;
 }
 
 /* Time bar */
 
 .visual .slider {
   display: block;
-}
-
-.visual .slider__name {
-  color: var(--crayon-red);
-  font: 700 1.1875rem/1.4 var(--font-hand);
+  margin-bottom: 0.35rem;
 }
 
 .visual .slider__time {
   color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Reaches past the tracks by half a thumb on each side, so the thumb stands right above the cut. */
 .visual .slider input {
-  --thumb-shape: 1rem 0.8rem 1.05rem 0.75rem;
   display: block;
-  width: calc(100% + 1.75rem);
+  width: calc(100% + 1.125rem);
   height: 2.75rem;
-  margin: 0 -0.875rem;
+  margin: 0 -0.5625rem;
   background: transparent;
   cursor: grab;
   touch-action: pan-y;
@@ -273,123 +171,120 @@
 }
 
 .visual .slider input::-webkit-slider-runnable-track {
-  height: 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--piece-stop);
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--line);
 }
 
 .visual .slider input::-moz-range-track {
-  height: 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--piece-stop);
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--line);
 }
 
 .visual .slider input::-webkit-slider-thumb {
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-top: -0.625rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: -0.46875rem;
   border: 0;
-  border-radius: var(--thumb-shape);
-  background: var(--crayon-red);
+  border-radius: 50%;
+  background: var(--secondary);
   -webkit-appearance: none;
 }
 
 .visual .slider input::-moz-range-thumb {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.125rem;
+  height: 1.125rem;
   border: 0;
-  border-radius: var(--thumb-shape);
-  background: var(--crayon-red);
+  border-radius: 50%;
+  background: var(--secondary);
 }
 
 .visual .track + .track {
-  margin-top: 1.5rem;
+  margin-top: 1.6rem;
 }
 
 .visual .track__line {
   position: relative;
-  height: 4.6rem;
-  margin-top: 0.3rem;
+  height: 3.9rem;
+  margin-top: 0.35rem;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 .visual .bar {
   position: absolute;
-  top: 0;
-  height: 2.2rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.8rem 0.5rem 0.9rem 0.45rem / 0.5rem 0.9rem 0.45rem 0.8rem;
-  background: var(--piece-work) var(--grain);
-  color: var(--ink);
-  font: 700 1.125rem/1.3 var(--font-hand);
-  white-space: nowrap;
-  overflow: hidden;
+  top: 1.6rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--line-strong);
 }
 
 .visual .bar--other {
-  background-color: var(--piece-done);
+  background: var(--line);
+}
+
+.visual .bar span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding-bottom: 0.2rem;
+  white-space: nowrap;
 }
 
 .visual .mark {
   position: absolute;
-  top: 2.2rem;
+  top: 1.6rem;
   width: 0;
 }
 
 .visual .mark::before {
   content: '';
   position: absolute;
-  top: 0.1rem;
-  left: -0.4rem;
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50% 40% 55% 45%;
+  top: 0;
+  left: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
   background: var(--crayon-green);
 }
 
 .visual .mark span {
   position: absolute;
-  top: 0.95rem;
+  top: 0.8rem;
   left: 0;
-  color: var(--ink);
-  font: 700 1.0625rem/1.2 var(--font-hand);
   white-space: nowrap;
   transform: translateX(-50%);
 }
 
 .visual .cut {
   position: absolute;
-  top: -0.35rem;
-  width: 0.25rem;
-  height: 2.9rem;
-  margin-left: -0.125rem;
-  border-radius: 0.2rem;
-  background: var(--crayon-red);
+  top: 1.35rem;
+  width: 0.125rem;
+  height: 1rem;
+  margin-left: -0.0625rem;
+  border-radius: 1rem;
+  background: var(--ink);
 }
 
-.visual .result {
-  padding: 0.35rem 0;
+.visual .result + .result {
+  margin-top: 0.3rem;
 }
 
 .visual .result__when {
   color: var(--secondary);
-  font: 700 1.0625rem/1.4 var(--font-hand);
+  font-variant-numeric: tabular-nums;
 }
 
 .visual .stamp {
-  display: inline-block;
-  padding: 0.1em 0.55em;
-  border-radius: 0.8rem 0.5rem 0.9rem 0.45rem / 0.5rem 0.9rem 0.45rem 0.8rem;
-  background: var(--piece-done) var(--grain);
+  margin-right: 0.35em;
   color: var(--ink);
-  font: 700 1.125rem/1.35 var(--font-hand);
+  font-weight: 600;
 }
 
 .visual .result--lost .stamp {
-  background-color: var(--piece-lost);
-}
-
-.visual .result--again .stamp {
-  background-color: var(--piece-again);
+  color: var(--crayon-red);
 }
 
 .visual.is-live .results {
@@ -398,6 +293,7 @@
 
 .visual.is-live .result {
   grid-area: 1 / 1;
+  margin: 0;
   visibility: hidden;
 }
 
@@ -410,9 +306,8 @@
 }
 
 @media (hover: hover) {
-  .visual .visual__dot:not([aria-current='step']):hover,
-  .visual .visual__turn:not([aria-disabled='true']):hover {
-    background: var(--paper);
+  .visual button:not([aria-disabled='true']):hover {
+    color: var(--ink);
   }
 }
 
@@ -420,30 +315,10 @@
   .visual.is-live .scene.is-on {
     transition: opacity 0.25s ease;
   }
-
-  .visual .is-on .value.is-changed {
-    animation: visual-pop 0.4s ease-out;
-  }
 }
-
-@keyframes visual-pop {
-  from {
-    transform: scale(0.86);
-  }
-
-  60% {
-    transform: scale(1.06);
-  }
-}
-
-/* Printed or in high contrast, colors alone may not show. */
 
 @media (forced-colors: active) {
-  .visual .visual__dot[aria-current='step'] {
-    outline: 2px solid;
-  }
-
-  .visual :is(.cut, .mark::before) {
+  .visual :is(.bar, .mark::before, .cut) {
     background: CanvasText;
   }
 }
@@ -458,7 +333,7 @@
     opacity: 1;
   }
 
-  .visual :is(.visual__bar, .visual__play, .slider, .cut) {
+  .visual :is(.visual__bar, .slider, .cut) {
     display: none;
   }
 }

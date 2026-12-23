@@ -22,7 +22,7 @@ function steps(figure: HTMLElement) {
   const dots = scenes.map((scene, index) => button('visual__dot', String(index + 1), `장면 ${titleOf(scene)}`));
   const bar = document.createElement('div');
   bar.className = 'visual__bar';
-  bar.append(back, ...dots, next);
+  bar.append(back, ...dots, next, play);
   // Read out by screen readers when the scene changes.
   const spoken = document.createElement('p');
   spoken.className = 'visually-hidden';
@@ -92,7 +92,6 @@ function steps(figure: HTMLElement) {
     dots[current].focus();
   });
 
-  figure.querySelector('.visual__head')?.append(play);
   figure.append(bar, spoken);
   draw();
 }

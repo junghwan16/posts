@@ -37,26 +37,26 @@ function split(source) {
 
 function figure(kind, title, body, data = {}) {
   const attributes = Object.entries(data).map(([name, value]) => ` data-${name}="${escape(value)}"`);
-  return `<figure class="visual visual--${kind}" data-visual="${kind}" role="group" aria-label="${escape(title)}"${attributes.join('')}><div class="visual__head"><p class="visual__title">${inline(title)}</p></div>${body}</figure>`;
+  return `<figure class="visual visual--${kind}" data-visual="${kind}" role="group" aria-label="${escape(title)}"${attributes.join('')}><p class="visual__title">${inline(title)}</p>${body}</figure>`;
 }
 
 const stateOf = (item) => Object.keys(STATES).find((state) => item.endsWith(` ${state}`));
 
-/** "100 처리 중, 101 대기" becomes a row of pieces. Anything else stays a value, and a last "!" warns. */
-function box({ name, value }, before) {
-  const changed = before && before.find((old) => old.name === name)?.value !== value ? ' is-changed' : '';
+/** "100 처리 중, 101 대기" is laid out as columns. Anything else stays a value, and a last "!" warns. */
+function row({ name, value }, before) {
+  const old = before?.find((other) => other.name === name)?.value;
   const items = value.split(', ');
   if (items.every(stateOf)) {
     const pieces = items.map((item) => {
       const state = stateOf(item);
       const label = item.slice(0, -state.length - 1);
-      return `<span class="piece piece--${STATES[state]}"><span class="piece__label">${escape(label)}</span> <span>${state}</span></span>`;
+      return `<span class="piece piece--${STATES[state]}"><span class="piece__label">${escape(label)}</span> ${state}</span>`;
     });
-    return `<div class="box box--wide"><dt>${escape(name)}</dt><dd class="pieces">${pieces.join(' ')}</dd></div>`;
+    return `<dt>${escape(name)}</dt><dd class="pieces">${pieces.join(' ')}</dd>`;
   }
   const warns = value.endsWith(' !');
-  const text = warns ? value.slice(0, -2) : value;
-  return `<div class="box"><dt>${escape(name)}</dt><dd><span class="value${warns ? ' value--lost' : ''}${changed}">${inline(text)}</span></dd></div>`;
+  const classes = ['value', warns && 'value--lost', before && old !== value && 'is-changed'].filter(Boolean);
+  return `<dt>${escape(name)}</dt><dd class="${classes.join(' ')}">${inline(warns ? value.slice(0, -2) : value)}</dd>`;
 }
 
 function steps(source, title) {
@@ -73,9 +73,9 @@ function steps(source, title) {
     return { name, values, text: rest.join(' ') };
   });
   const items = scenes.map(({ name, values, text }, index) => {
-    const boxes = values.map((value) => box(value, scenes[index - 1]?.values)).join('');
+    const rows = values.map((value) => row(value, scenes[index - 1]?.values)).join('');
     return `<li class="scene"><p class="scene__title"><span class="scene__number">${index + 1}</span> ${inline(name)}</p>${
-      boxes && `<dl class="boxes">${boxes}</dl>`
+      rows && `<dl class="values">${rows}</dl>`
     }${text && `<p class="scene__text">${inline(text)}</p>`}</li>`;
   });
   return figure('steps', title, `<ol class="stage">${items.join('')}</ol>`);
@@ -112,7 +112,7 @@ function timeline(source, title) {
         );
       } else if (to) {
         bars.push(
-          `<span class="bar${bars.length % 2 ? ' bar--other' : ''}" style="left:${percent(begin)};width:${percent(end - begin)}">${escape(text)}</span>`
+          `<span class="bar${bars.length % 2 ? ' bar--other' : ''}" style="left:${percent(begin)};width:${percent(end - begin)}"><span>${escape(text)}</span></span>`
         );
       } else {
         marks.push(`<span class="mark" style="left:${percent(begin)}"><span>${escape(text)}</span></span>`);
