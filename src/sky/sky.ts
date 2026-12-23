@@ -260,7 +260,7 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     glowTarget = 0;
     schedule();
   });
-  // A tap on the meadow makes the sheep nearby hop. On the sky it leaves a balloon, or a star at night.
+  // A tap on the meadow makes the sheep nearby hop. On the sky it sends up birds, or leaves a star at night.
   window.addEventListener('click', (event) => {
     const y = event.clientY + window.scrollY;
     if (y > height || (event.target instanceof Element && event.target.closest('a, button'))) return;

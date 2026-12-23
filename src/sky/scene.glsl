@@ -6,7 +6,7 @@ uniform float u_open;      // how much is colored in, 0..1
 uniform vec2 u_ptr;        // pointer
 uniform float u_glow;      // light around the pointer, 0..1
 uniform float u_shift;     // -1..1, how far the pointer is to the side: nearer layers shift more
-uniform vec4 u_drawn[12];  // left by taps on the sky: x, y, age, seed. Stars at night, balloons by day
+uniform vec4 u_drawn[12];  // left by taps on the sky: x, y, age, seed. Stars at night, birds by day
 uniform vec3 u_poke;       // last tap on the meadow: x, y, age
 uniform float u_still;
 uniform vec3 u_rideA,u_rideB; // bicycles: x, direction, visibility
@@ -34,6 +34,13 @@ float star(vec2 p,float r,float seed){
 void fig(inout vec4 c,vec3 col,float d,float a){over(c,col,a*inside(d,.62));}
 vec2 shake(vec2 p,float t){return (vec2(vn(p*.4+t),vn(p*.4+t+9.))-.5)*.7;}
 vec4 layer(float i,vec2 p){return texture2D(u_backdrop,vec2(p.x/u_res.x,(i+clamp(1.-p.y/u_res.y,.002,.998))/3.));}
+
+// A bird on the wing, seen from far off.
+float wings(vec2 q,float flap){
+  q.x=abs(q.x);
+  vec2 bend=vec2(3.4,-2.6*flap-1.);
+  return min(seg(q,vec2(0.),bend),seg(q,bend,vec2(7.,-4.6*flap+.6)))-.75;
+}
 
 void drawSky(inout vec4 c,vec2 p,float safe){
   float W=u_res.x,H=u_res.y,show=1.-safe;
@@ -119,30 +126,32 @@ void drawSky(inout vec4 c,vec2 p,float safe){
       vec2 q=(p-u_birds.xy-vec2(-15.*row,9.*row*side+4.*sin(u_time*1.3+fi))*u_scale)/u_scale;
       if(dot(q,q)<120.){
         float flap=sin(u_time*8.5+fi*1.3)*(.35+.65*smoothstep(-.2,.4,sin(u_time*.9+fi)));
-        float d=min(seg(q,vec2(0.),vec2(-3.4,-2.6*flap-1.)),seg(q,vec2(-3.4,-2.6*flap-1.),vec2(-7.,-4.6*flap+.6)));
-        d=min(d,min(seg(q,vec2(0.),vec2(3.4,-2.6*flap-1.)),seg(q,vec2(3.4,-2.6*flap-1.),vec2(7.,-4.6*flap+.6))));
-        fig(c,mix(vec3(.25,.27,.36),u_mid,.15),d-.75,show);
+        fig(c,mix(vec3(.25,.27,.36),u_mid,.15),wings(q,flap),show);
       }
     }
   }
-  // Left by taps: a star at night, a balloon that floats off by day
+  // Left by taps: a star at night, birds that take off by day
   for(int i=0;i<12;i++){
     vec4 d=u_drawn[i];
     if(d.z<=0.)continue;
-    vec3 col=mix(mix(vec3(1.,.78,.32),vec3(1.,.55,.50),step(.40,d.w)),vec3(.45,.74,.80),step(.72,d.w));
     vec2 q=p-d.xy;
     if(u_night>.5){
       if(dot(q,q)>1700.)continue;
+      vec3 col=mix(mix(vec3(1.,.78,.32),vec3(1.,.55,.50),step(.40,d.w)),vec3(.45,.74,.80),step(.72,d.w));
       float grow=min(d.z*3.2,1.);grow=1.-(1.-grow)*(1.-grow);
       over(c,mix(col,vec3(1.,.9,.6),.25),inside(star(q,mix(11.,17.,d.w)*grow*(1.+.08*sin(u_time*3.+d.w*9.)),d.w),.9)*(.62+.38*lay(.72,p)));
       over(c,vec3(1.,.9,.6),exp(-abs(length(q)-30.*min(d.z*1.8,1.))/2.)*max(0.,1.-d.z*1.6)*.7*lay(.7,p));
-    }else if(u_still<.5){
-      q-=vec2(9.*sin(d.z*1.6+d.w*6.),-d.z*30.);q/=u_scale;
-      if(dot(q,q)>900.)continue;
-      float a=min(d.z*4.,1.)*show;
-      fig(c,vec3(.40,.36,.38),abs(q.x-1.4*sin(q.y*.35+d.z*3.))+step(q.y,8.)*9.+step(24.,q.y)*9.-.4,a*.8);
-      fig(c,col,min(length(q*vec2(1.,.86))-8.2,box(q-vec2(0.,9.8),vec2(1.3,.9))),a);
-      over(c,vec3(1.),a*inside(length(q-vec2(-2.8,-3.6))-1.5,.8)*.6);
+    }else if(u_still<.5&&d.z<7.){
+      // Three take off together, each a little apart, and climb out of sight
+      float side=d.w<.5?-1.:1.,a=min(d.z*5.,1.)*(1.-smoothstep(5.,7.,d.z))*show;
+      for(int k=0;k<3;k++){
+        float n=float(k),t=max(d.z-n*.16,0.),go=t*t/(t+.7);
+        vec2 b=q-vec2(side*(26.+7.*n)*go+(n-1.)*13.*min(t*2.,1.),-(23.-5.*n)*go-n*5.+2.5*sin(t*2.6+n*2.))*u_scale;
+        b/=u_scale*mix(1.,.72,min(t/6.,1.));
+        if(dot(b,b)>120.)continue;
+        float flap=sin(t*mix(17.,9.,min(t*.6,1.))+n*1.7);
+        fig(c,mix(vec3(.25,.27,.36),u_mid,.15),wings(b,flap),a);
+      }
     }
   }
 }
