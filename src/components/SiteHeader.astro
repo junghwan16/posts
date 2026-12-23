@@ -1,0 +1,16 @@
+---
+interface Props {
+  current?: 'index';
+}
+
+const { current } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<div class="site-header">
+  <a href={`${base}/`} class="site-header__name">junghwan16</a>
+  <nav class="site-header__nav" aria-label="블로그">
+    <a href={`${base}/`} aria-current={current === 'index' ? 'page' : undefined}>모든 글</a>
+    <a href={`${base}/rss.xml`}>RSS</a>
+  </nav>
+</div>

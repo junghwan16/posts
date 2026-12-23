@@ -1,35 +1,51 @@
 ---
 import { getCollection } from 'astro:content';
+import SiteHeader from '../components/SiteHeader.astro';
 import Base from '../layouts/Base.astro';
-import { formatDate } from '../utils/readingTime';
+import { formatMonthDay } from '../utils/readingTime';
 
 const posts = (await getCollection('posts')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const description = '소프트웨어 개발과 팀의 일하는 방식에 관한 글';
+
+const years: { year: number; posts: typeof posts }[] = [];
+for (const post of posts) {
+  const year = post.data.pubDate.getUTCFullYear();
+  const group = years.at(-1);
+  if (group?.year === year) group.posts.push(post);
+  else years.push({ year, posts: [post] });
+}
 ---
 
-<Base title="글 목록" description="소프트웨어 개발과 팀의 일하는 방식에 관한 글">
+<Base title="글 목록" description={description}>
   <div class="index-container">
-    <h1 class="visually-hidden">글 목록</h1>
-    <ul class="post-list" role="list">
-      {
-        posts.map((post) => (
-          <li class="post-list__item">
-            <a href={`${base}/${post.id}/`} class="post-list__link" aria-labelledby={`post-${post.id}`}>
-              <div class="post-list__row">
-                <h2 class="post-list__title" id={`post-${post.id}`}>{post.data.title}</h2>
-                <time class="post-list__date" datetime={post.data.pubDate.toISOString()}>
-                  {formatDate(post.data.pubDate)}
-                </time>
-              </div>
-              {post.data.description && (
-                <p class="post-list__description">{post.data.description}</p>
-              )}
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+    <SiteHeader current="index" />
+    <h1 class="index-intro">{description}</h1>
+    {
+      years.map(({ year, posts }) => (
+        <section class="post-year" aria-labelledby={`year-${year}`}>
+          <h2 class="post-year__label" id={`year-${year}`}>{year}</h2>
+          <ul class="post-list" role="list">
+            {posts.map((post) => (
+              <li class="post-list__item">
+                <a href={`${base}/${post.id}/`} class="post-list__link" aria-labelledby={`post-${post.id}`}>
+                  <div class="post-list__row">
+                    <h3 class="post-list__title" id={`post-${post.id}`}>{post.data.title}</h3>
+                    <time class="post-list__date" datetime={post.data.pubDate.toISOString()}>
+                      {formatMonthDay(post.data.pubDate)}
+                    </time>
+                  </div>
+                  {post.data.description && (
+                    <p class="post-list__description">{post.data.description}</p>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
   </div>
 </Base>

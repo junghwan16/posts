@@ -1,7 +1,10 @@
 :root {
   --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
     'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --font-title: 'Noto Serif KR', 'AppleMyungjo', 'Nanum Myeongjo', Batang, Georgia, serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Dates and years: digits in mono, Hangul in Pretendard. */
+  --font-meta: 'IBM Plex Mono', var(--font-sans);
 
   --page-width: 80rem;
   --page-gutter: clamp(1.375rem, 5vw, 3rem);
@@ -44,21 +47,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #161616;
-    --surface: #1f1f1f;
-    --surface-alt: #262626;
-    --ink: #ececec;
-    --prose-ink: #d4d4d4;
-    --secondary: #a3a3a3;
-    --muted: #7a7a7a;
-    --line: #2c2c2c;
-    --line-strong: #3d3d3d;
-    --accent: #ececec;
-    --selection: #3a3a3a;
+    --background: #171512;
+    --surface: #211e1a;
+    --surface-alt: #29261f;
+    --ink: #efebe3;
+    --prose-ink: #d8d3c9;
+    --secondary: #a8a298;
+    --muted: #7e786e;
+    --line: #2e2a24;
+    --line-strong: #403b33;
+    --accent: #efebe3;
+    --selection: #3d382f;
     --link: #8fb8e0;
-    --code-bg: #0f0f10;
-    --code-head-bg: #151517;
-    --code-border: #2a2a2e;
+    --code-bg: #211e1a;
+    --code-head-bg: #29261f;
+    --code-border: #2e2a24;
 
     color-scheme: dark;
   }
@@ -123,7 +126,7 @@ a {
   max-width: var(--page-width);
   margin-inline: auto;
   padding-inline: var(--page-gutter);
-  padding-block-start: clamp(2.75rem, 6.5vw, 5.25rem);
+  padding-block-start: clamp(1.25rem, 3vw, 2rem);
 }
 
 .index-container,
@@ -136,7 +139,66 @@ a {
   margin-inline: auto;
 }
 
+/* Site header */
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: clamp(2.5rem, 7vw, 4.5rem);
+}
+
+.site-header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+.site-header a:hover,
+.site-header a[aria-current='page'] {
+  color: var(--ink);
+}
+
+.site-header .site-header__name {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.site-header__nav {
+  display: flex;
+  gap: 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
 /* Post index */
+
+.index-intro {
+  margin: 0 0 clamp(2.75rem, 7vw, 4.25rem);
+  font-family: var(--font-title);
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.post-year + .post-year {
+  margin-top: 2.75rem;
+}
+
+.post-year__label {
+  margin: 0 0 0.5rem;
+  color: var(--secondary);
+  font-family: var(--font-meta);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
 
 .post-list,
 .toc-list {
@@ -171,9 +233,9 @@ a {
 
 .post-list__title {
   margin: 0;
-  font-family: var(--font-sans);
+  font-family: var(--font-title);
   font-size: clamp(1.125rem, 1.04rem + 0.35vw, 1.24rem);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.45;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -183,9 +245,8 @@ a {
 .post-list__date {
   flex-shrink: 0;
   color: var(--secondary);
-  font-family: var(--font-sans);
+  font-family: var(--font-meta);
   font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .post-list__description {
@@ -204,6 +265,17 @@ a {
     justify-content: space-between;
     gap: 1.5rem;
   }
+
+  .post-year {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+
+  /* Line the year up with the first title beside it. */
+  .post-year__label {
+    margin: 0;
+    padding-top: 1.3rem;
+  }
 }
 
 /* Article layout & header */
@@ -215,29 +287,6 @@ a {
   align-items: start;
 }
 
-.article-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.75rem;
-}
-
-.article-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.75rem;
-  color: var(--secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.article-back:hover {
-  color: var(--ink);
-}
-
 .article-header {
   position: relative;
   margin-bottom: clamp(1.85rem, 3.5vw, 2.5rem);
@@ -245,11 +294,11 @@ a {
 
 .article-title {
   margin: 0;
-  font-family: var(--font-sans);
+  font-family: var(--font-title);
   font-size: clamp(1.8rem, 1.35rem + 1.6vw, 2.5rem);
   font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
+  line-height: 1.35;
+  letter-spacing: -0.03em;
   color: var(--ink);
   text-wrap: balance;
 }
@@ -261,19 +310,8 @@ a {
   gap: 0.375rem 0.65rem;
   margin-top: 1.2rem;
   color: var(--secondary);
-  font-family: var(--font-sans);
+  font-family: var(--font-meta);
   font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.article-meta a {
-  margin-left: 0.25rem;
-  color: var(--secondary);
-  white-space: nowrap;
-}
-
-.article-meta a:hover {
-  color: var(--ink);
 }
 
 /* Mobile TOC */
@@ -373,6 +411,8 @@ a {
     grid-column: 4;
     position: sticky;
     top: 2.5rem;
+    /* Start level with the article title, below the site header. */
+    margin-top: 7.25rem;
     max-height: calc(100dvh - 5rem);
     overflow-y: auto;
     scrollbar-width: thin;
@@ -600,17 +640,6 @@ a {
   line-height: 1;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Tables */
 
 .table-scroll {
@@ -713,9 +742,9 @@ a {
 }
 
 .post-nav__title {
-  font-family: var(--font-sans);
-  font-size: 0.985rem;
-  font-weight: 700;
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 600;
   line-height: 1.42;
   letter-spacing: -0.02em;
   word-break: keep-all;
