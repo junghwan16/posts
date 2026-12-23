@@ -77,7 +77,10 @@ function showStill(target: HTMLCanvasElement) {
   const { night } = skyAt(currentHour());
   const hour = currentHour();
   const name = night > 0.5 ? 'night' : hour > 16.5 || hour < 7 ? 'dusk' : 'day';
-  target.style.backgroundImage = `url(${import.meta.env.BASE_URL.replace(/\/$/, '')}/images/sky/${name}.webp)`;
+  const file = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/images/sky/${name}`;
+  target.style.backgroundImage = `url(${file}.webp)`;
+  // Sharper, for browsers that can read it. Others ignore this line.
+  target.style.backgroundImage = `image-set(url(${file}.avif) type("image/avif"), url(${file}.webp) type("image/webp"))`;
   paintHeader();
 }
 

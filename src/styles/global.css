@@ -947,11 +947,17 @@ a {
     pointer-events: none;
   }
 
-  /* Never smaller than its people, so narrow screens show the middle of the valley. */
+  /* Never smaller than its people. Narrow screens get a picture of the middle of the valley instead. */
   .meadow img {
     display: block;
     flex: none;
-    width: max(100%, 64rem);
+    width: 44rem;
     height: auto;
+  }
+
+  @media (min-width: 44rem) {
+    .meadow img {
+      width: max(100%, 64rem);
+    }
   }
 }
