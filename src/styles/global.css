@@ -682,6 +682,54 @@ a {
   white-space: nowrap;
 }
 
+/* Diagrams (drawn at build time by src/markdown/mermaid.mjs, once per color scheme) */
+
+.diagram {
+  margin: 1.75rem 0;
+  overflow-x: auto;
+}
+
+/* Shrinks to fit, but only while its text stays readable; wider ones scroll sideways. */
+.diagram svg {
+  display: block;
+  min-width: calc(var(--diagram-width) * 0.85);
+  height: auto;
+  margin-inline: auto;
+  font-family: var(--font-sans);
+}
+
+.diagram .mindmap-node-label {
+  fill: var(--ink);
+}
+
+.diagram__dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .diagram__light {
+    display: none;
+  }
+
+  .diagram__dark {
+    display: block;
+  }
+}
+
+/* Formulas */
+
+.prose .katex {
+  font-size: 1.1em;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.prose .katex-display {
+  margin: 1.5em 0;
+  padding-block: 0.25em;
+  overflow: auto hidden;
+}
+
 /* Figures & images */
 
 .prose img {

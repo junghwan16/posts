@@ -48,7 +48,7 @@ USER ||--o{ POST
 
 사용자가 게시글을 여러 개 쓰고, 게시글과 태그가 N:M 관계인 블로그 서비스를 그려 보면 이렇다.
 
-```mermaid
+```mmd
 erDiagram
     %% 주석은 퍼센트 기호 두 개(%%)로 적는다.
     USER ||..o{ POST : writes
