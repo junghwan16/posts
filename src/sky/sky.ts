@@ -1,9 +1,14 @@
-import fragment from './sky.frag.glsl?raw';
+import backdropSource from './backdrop.glsl?raw';
+import commonSource from './common.glsl?raw';
 import { headerColors, skyAt } from './palette';
+import sceneSource from './scene.glsl?raw';
+import { storyAt } from './story';
 
 const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const OPENING_MS = 2100;
-const MAX_STARS = 12;
+const MAX_DRAWN = 12;
+const FRAME_MS = 1000 / 30;
+const LAYERS = 3;
 
 const root = document.documentElement;
 const canvas = document.querySelector<HTMLCanvasElement>('.sky');
@@ -29,11 +34,11 @@ function paintHeader() {
   }
 }
 
-function createProgram(gl: WebGLRenderingContext) {
+function createProgram(gl: WebGLRenderingContext, fragment: string) {
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, fragment],
+    [gl.FRAGMENT_SHADER, commonSource + fragment],
   ] as const) {
     const shader = gl.createShader(type);
     if (!shader) return null;
@@ -43,7 +48,18 @@ function createProgram(gl: WebGLRenderingContext) {
   }
   gl.bindAttribLocation(program, 0, 'a');
   gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+
+  const locations = new Map<string, WebGLUniformLocation | null>();
+  function set(name: string, ...value: number[]) {
+    if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
+    const location = locations.get(name)!;
+    if (value.length === 1) gl.uniform1f(location, value[0]);
+    else if (value.length === 2) gl.uniform2fv(location, value);
+    else if (value.length === 3) gl.uniform3fv(location, value);
+    else gl.uniform4fv(location, value);
+  }
+  return { use: () => gl.useProgram(program), set };
 }
 
 /** Plays the coloring-in once per visit; later pages show the finished sky at once. */
@@ -66,34 +82,39 @@ function showStill(target: HTMLCanvasElement) {
 }
 
 function start(target: HTMLCanvasElement, head: HTMLElement) {
-  const gl = target.getContext('webgl', { antialias: false, powerPreference: 'low-power' });
-  const program = gl && createProgram(gl);
-  if (!gl || !program) return showStill(target);
+  const gl = target.getContext('webgl', { antialias: false, powerPreference: 'low-power' })!;
+  const backdrop = gl && createProgram(gl, backdropSource);
+  const scene = gl && createProgram(gl, sceneSource);
+  if (!backdrop || !scene) return showStill(target);
 
-  gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  const locations = new Map<string, WebGLUniformLocation | null>();
-  function set(name: string, ...value: number[]) {
-    if (!locations.has(name)) locations.set(name, gl!.getUniformLocation(program!, name));
-    const location = locations.get(name)!;
-    if (value.length === 1) gl!.uniform1f(location, value[0]);
-    else if (value.length === 2) gl!.uniform2fv(location, value);
-    else if (value.length === 3) gl!.uniform3fv(location, value);
-    else gl!.uniform4fv(location, value);
-  }
+  // The backdrop is painted here once, and again only when the light has changed.
+  const texture = gl.createTexture();
+  const framebuffer = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
 
-  const stars: { x: number; y: number; born: number; seed: number }[] = [];
+  const drawn: { x: number; y: number; born: number; seed: number }[] = [];
   const opening = !reducedMotion.matches && isFirstPage();
   const startedAt = performance.now();
   let width = 0;
   let height = 0;
+  let scale = 1;
+  let painted = '';
   let pointer = [-999, -999];
+  let poke = { x: -999, y: -999, at: -Infinity };
   let glow = 0;
   let glowTarget = 0;
+  let shift = 0;
+  let shiftTarget = 0;
   let lastFrame = 0;
   let onScreen = true;
   let lost = false;
@@ -103,22 +124,29 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
   function resize() {
     width = target.clientWidth;
     height = target.clientHeight;
-    const scale = Math.min(window.devicePixelRatio || 1, width < 700 ? 2 : 1.5);
+    scale = Math.min(
+      window.devicePixelRatio || 1,
+      width < 700 ? 2 : 1.5,
+      maxTexture / width,
+      maxTexture / (height * LAYERS)
+    );
     target.width = Math.round(width * scale);
     target.height = Math.round(height * scale);
-    set('u_dpr', scale);
-    set('u_res', width, height);
-    gl!.viewport(0, 0, target.width, target.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, target.width, target.height * LAYERS, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    painted = '';
     schedule();
   }
 
-  /** Draws one frame and returns how long to rest before the next, in ms. */
   function draw(now: number) {
     const still = reducedMotion.matches;
     const hour = currentHour();
     const sky = skyAt(hour);
-    const time = (now - startedAt) / 1000;
-    glow = still ? 0 : glow + (glowTarget - glow) * Math.min(1, (now - lastFrame) / 140);
+    const time = still ? 1 : (now - startedAt) / 1000;
+    const ease = Math.min(1, (now - lastFrame) / 140);
+    glow = still ? 0 : lerp(glow, glowTarget, ease);
+    shift = still ? 0 : lerp(shift, shiftTarget, ease * 0.4);
     lastFrame = now;
     const open = still || !opening ? 1 : clamp((now - startedAt) / OPENING_MS);
     // The header sits near the top, so it is covered about a quarter of the way in.
@@ -126,50 +154,77 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
 
     const box = head.getBoundingClientRect();
     const top = box.top + window.scrollY;
-    const day = clamp((hour - 5.8) / 12.8);
-    const peak = Math.max(top + box.height + 36, height * 0.42);
-    const horizon = height * 0.8;
+    const story = storyAt(hour, time, width, height, still);
 
-    set('u_time', still ? 1 : time);
+    function setShared({ use, set }: NonNullable<typeof scene>) {
+      use();
+      set('u_res', width, height);
+      set('u_dpr', scale);
+      set('u_top', ...sky.top);
+      set('u_mid', ...sky.mid);
+      set('u_low', ...sky.low);
+      set('u_hillA', ...sky.hillA);
+      set('u_hillB', ...sky.hillB);
+      set('u_night', sky.night);
+      set('u_safe', box.left - 4, top + 8, box.right + 4, top + box.height - 6);
+      set('u_scale', story.scale);
+      set('u_place', ...story.place);
+      set('u_spread', story.spread);
+    }
+
+    // The colors move slowly enough that repainting every two minutes of the day is unnoticeable.
+    const light = `${Math.round(hour * 30)} ${box.left} ${top}`;
+    if (light !== painted) {
+      painted = light;
+      setShared(backdrop!);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      for (let layer = 0; layer < LAYERS; layer++) {
+        gl.viewport(0, layer * target.height, target.width, target.height);
+        backdrop!.set('u_layer', layer);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    }
+
+    const day = clamp((hour - 5.8) / 12.8);
+    const peak = Math.max(top + box.height + 42, height * 0.3);
+    const horizon = height * 0.72;
+    setShared(scene!);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, target.width, target.height);
+    const { set } = scene!;
+    set('u_time', time);
     set('u_still', still ? 1 : 0);
     set('u_dark', darkMode.matches ? 1 : 0);
     set('u_open', open);
-    set('u_top', ...sky.top);
-    set('u_mid', ...sky.mid);
-    set('u_low', ...sky.low);
-    set('u_hillA', ...sky.hillA);
-    set('u_hillB', ...sky.hillB);
-    set('u_night', sky.night);
     set('u_cloud', sky.cloud);
     set(
       'u_sun',
       lerp(box.left + 24, box.right - 24, day),
-      horizon - Math.sin(Math.PI * day) * Math.max(0, horizon - peak),
+      horizon - Math.sin(Math.PI * day) * (horizon - peak),
       sky.sun
     );
     set('u_moon', lerp(box.left, box.right, width < 700 ? 0.8 : 0.84), peak + (1 - sky.night) * 40, sky.night);
     set('u_ptr', ...pointer);
     set('u_glow', glow);
-    set('u_safe', box.left - 4, top + 8, box.right + 4, top + box.height - 6);
+    set('u_shift', shift);
     set(
       'u_drawn[0]',
-      ...Array.from({ length: MAX_STARS }, (_, i) => {
-        const star = stars[i];
-        return star ? [star.x, star.y, still ? 9 : (now - star.born) / 1000, star.seed] : [0, 0, 0, 0];
+      ...Array.from({ length: MAX_DRAWN }, (_, i) => {
+        const mark = drawn[i];
+        return mark ? [mark.x, mark.y, still ? 9 : (now - mark.born) / 1000, mark.seed] : [0, 0, 0, 0];
       }).flat()
     );
-    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-
-    if (still) return 60_000;
-    // A shooting star crosses once every 11 seconds at night (see sky.frag.glsl).
-    const cycle = time % 11;
-    const busy =
-      open < 1 ||
-      Math.abs(glow - glowTarget) > 0.02 ||
-      stars.some((star) => now - star.born < 1100) ||
-      (sky.night > 0.01 && cycle > 3.8 && cycle < 5.8);
-    // At rest the drawing only shimmers five times a second, like hand-drawn animation.
-    return busy ? 0 : 200;
+    set('u_poke', poke.x, poke.y, still ? 9 : Math.min(9, (now - poke.at) / 1000));
+    set('u_rideA', ...story.rideA);
+    set('u_rideB', ...story.rideB);
+    set('u_flock', ...story.flock);
+    set('u_folk', ...story.folk);
+    set('u_lamps', ...story.lamps);
+    set('u_smoke', ...story.smoke);
+    set('u_train', ...story.train);
+    set('u_balloon', ...story.balloon);
+    set('u_birds', ...story.birds);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   function schedule() {
@@ -180,8 +235,9 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
   function render(now: number) {
     frame = 0;
     if (lost || !onScreen || document.hidden) return;
-    const rest = draw(now);
-    if (rest) timer = window.setTimeout(schedule, rest);
+    if (reducedMotion.matches || now - lastFrame >= FRAME_MS - 4) draw(now);
+    // Under reduced motion the drawing stands still and only follows the clock.
+    if (reducedMotion.matches) timer = window.setTimeout(schedule, 60_000);
     else schedule();
   }
 
@@ -190,7 +246,10 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     (event) => {
       const y = event.clientY + window.scrollY;
       const inside = y < height;
-      if (inside) pointer = [event.clientX, y];
+      if (inside) {
+        pointer = [event.clientX, y];
+        shiftTarget = (event.clientX / width) * 2 - 1;
+      }
       if (!inside && !glowTarget) return;
       glowTarget = inside ? 1 : 0;
       schedule();
@@ -201,13 +260,17 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     glowTarget = 0;
     schedule();
   });
-  // At night, a tap on the sky draws a star there.
+  // A tap on the meadow makes the sheep nearby hop. On the sky it leaves a balloon, or a star at night.
   window.addEventListener('click', (event) => {
     const y = event.clientY + window.scrollY;
-    if (y > height * 0.86 || skyAt(currentHour()).night < 0.5) return;
-    if (event.target instanceof Element && event.target.closest('a, button')) return;
-    stars.push({ x: event.clientX, y, born: performance.now(), seed: Math.random() });
-    if (stars.length > MAX_STARS) stars.shift();
+    if (y > height || (event.target instanceof Element && event.target.closest('a, button'))) return;
+    if (y > height * 0.7) {
+      poke = { x: event.clientX, y, at: performance.now() };
+      schedule();
+      return;
+    }
+    drawn.push({ x: event.clientX, y, born: performance.now(), seed: Math.random() });
+    if (drawn.length > MAX_DRAWN) drawn.shift();
     schedule();
   });
 
