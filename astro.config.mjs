@@ -1,5 +1,9 @@
 import { defineConfig } from 'astro/config';
+import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
+import { stopOnBroken } from './src/markdown/broken.mjs';
+import { failOnBrokenMath, math, plainMathInHeadings } from './src/markdown/math.mjs';
+import { drawMermaid } from './src/markdown/mermaid.mjs';
 
 function wrapTables() {
   function visit(node) {
@@ -25,12 +29,26 @@ function wrapTables() {
 export default defineConfig({
   site: 'https://junghwan16.github.io',
   base: '/posts',
+  integrations: [stopOnBroken],
   markdown: {
     remarkRehype: {
       footnoteLabel: '각주',
       footnoteBackLabel: '본문으로 돌아가기',
     },
-    rehypePlugins: [rehypeRaw, wrapTables],
+    remarkPlugins: [math],
+    rehypePlugins: [
+      rehypeRaw,
+      wrapTables,
+      drawMermaid,
+      [rehypeKatex, { strict: 'ignore' }],
+      failOnBrokenMath,
+      plainMathInHeadings,
+    ],
+    syntaxHighlight: {
+      type: 'shiki',
+      // Drawn as a diagram. To show Mermaid source as code instead, mark the block `mmd`.
+      excludeLangs: ['mermaid'],
+    },
     shikiConfig: {
       theme: 'github-dark',
     },

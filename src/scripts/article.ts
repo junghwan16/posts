@@ -78,6 +78,7 @@ if (toc && rail) {
   scheduleUpdate();
 }
 
+const LANG_LABELS: Record<string, string> = { plaintext: 'text', mmd: 'mermaid' };
 const clipboard = navigator.clipboard;
 
 if (clipboard) {
@@ -91,7 +92,7 @@ if (clipboard) {
     const lang = document.createElement('span');
     lang.className = 'code-block__lang';
     const rawLang = pre.dataset.language ?? '';
-    lang.textContent = rawLang && rawLang !== 'plaintext' ? rawLang : 'text';
+    lang.textContent = LANG_LABELS[rawLang] ?? (rawLang || 'text');
 
     const actions = document.createElement('div');
     actions.className = 'code-block__actions';
