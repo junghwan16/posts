@@ -145,6 +145,6 @@ function timeline(figure: HTMLElement) {
 
 for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
   if (figure.dataset.visual === 'steps') steps(figure);
-  else timeline(figure);
+  else if (figure.dataset.visual === 'timeline') timeline(figure);
   figure.classList.add('is-live');
 }

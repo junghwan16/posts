@@ -14,16 +14,12 @@ Go의 Goroutine은 OS 스레드와는 별개로, Go 런타임이 직접 관리�
 
 `GOMAXPROCS`는 공식 문서의 표현으로는 Go 런타임이 쓸 수 있는 *available parallelism*이다. 쉽게 말하면 **동시에 Go 코드를 실행할 수 있는 OS 스레드의 최대 개수**다. 예를 들어 `GOMAXPROCS=2`라면, 실행 가능한 Goroutine이 100개여도 동시에 Go 코드를 돌리는 스레드는 최대 2개다.
 
-```text
-Goroutine (100개)
-       │
-       ▼
-  Go Scheduler
-       │
-       ├── OS Thread 1 ── CPU 1
-       └── OS Thread 2 ── CPU 2
-
-       GOMAXPROCS = 2
+```bars GOMAXPROCS=2, 실행할 Goroutine은 100개
+길이: 12
+스레드 1: 0-3 G1, 3-5 G3, 5-9 G5, 9-12 G8
+스레드 2: 0-2 G2, 2-6 G4, 6-8 G6, 8-12 G7
+대기: 나머지 98개
+> Go 스케줄러가 기다리던 Goroutine을 차례로 스레드에 올린다. 어느 순간을 잘라 봐도 돌고 있는 것은 둘뿐이다.
 ```
 
 조금 더 정확히 말하면, G-M-P 모델에서 P(Processor)의 개수를 정하는 값이다.
@@ -44,31 +40,43 @@ CPU Limit은 쓸 수 있는 CPU 코어 개수를 고정하는 설정이 아니�
 
 Linux CFS 대역폭 제어는 보통 100ms 주기로 돈다. CPU Limit이 2라면 100ms마다 총 200ms만큼 CPU 시간을 쓸 수 있다는 뜻이다. 그래서 CPU 2개를 100ms 동안 써도 되고, CPU 8개를 25ms 동안 몰아서 써도 된다. 둘 다 합치면 200ms다.
 
-```text
-방법 A: CPU 2개를 100ms 동안 사용
-CPU 1: ████████████████████ 100ms
-CPU 2: ████████████████████ 100ms
-총 CPU 실행 시간 = 200ms
+```bars 25ms짜리 여덟 칸을 쓰는 두 방법
+길이: 100ms
+칸: 25
+눈금: 0, 25, 50, 75, 100
 
-방법 B: CPU 8개를 25ms 동안 사용
-CPU 1~8: █████ 각 25ms
-총 CPU 실행 시간 = 200ms
+# 방법 A: CPU 2개를 100ms 동안
+CPU 1: 0-100
+CPU 2: 0-100
+> 2개 × 100ms = 200ms
+
+# 방법 B: CPU 8개를 25ms 동안
+CPU 1: 0-25
+CPU 2: 0-25
+CPU 3: 0-25
+CPU 4: 0-25
+CPU 5: 0-25
+CPU 6: 0-25
+CPU 7: 0-25
+CPU 8: 0-25
+> 8개 × 25ms = 200ms
 ```
 
 문제는 Go 1.25 이전의 런타임이 cgroup의 CPU quota를 보지 않았다는 데 있다. 호스트의 논리 CPU 개수로 `GOMAXPROCS`를 잡았기 때문에, 32 vCPU 노드에 CPU Limit 2짜리 컨테이너를 띄워도 `GOMAXPROCS`는 32가 된다.
 
-```text
-Kubernetes Node (32 vCPU)
-└── Container (CPU Limit = 2)
-    └── Go Application
-        └── GOMAXPROCS = 32
+```bars Go 1.24까지는 노드의 CPU를 따라간다
+길이: 32
+칸: 1
+노드의 CPU: 0-32 = 32
+CPU Limit: 0-2 = 2
+GOMAXPROCS: 0-32 = 32
 ```
 
 허용된 양보다 훨씬 많은 스레드가 동시에 돌면, 100ms 주기의 quota를 금방 다 써 버린다. 그러면 남은 시간 동안 Linux가 실행을 막아 버리는데, 이것이 **CPU Throttling**이다.
 
 ### CPU Throttling이 Tail Latency를 망가뜨리는 이유
 
-CPU Limit이 2이고 `GOMAXPROCS=8`이면, 이론상 25ms 만에 200ms치 quota를 모두 써 버린다. 스레드가 쉬지 않고 바쁘다면, 요청이 언제 도착하느냐에 따라 이렇게 갈린다.
+CPU Limit이 2이고 `GOMAXPROCS=8`이면, 이론상 앞의 방법 B처럼 25ms 만에 200ms치 quota를 모두 써 버린다. 스레드가 쉬지 않고 바쁘다면, 요청이 언제 도착하느냐에 따라 이렇게 갈린다.
 
 ```timeline 요청이 도착하는 순간을 옮겨 보기
 길이: 200ms
