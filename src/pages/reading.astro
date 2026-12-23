@@ -31,7 +31,7 @@ for (const article of articles) {
         <section class="post-year" aria-labelledby={`year-${year}`}>
           <h2 class="post-year__label" id={`year-${year}`}>{year}</h2>
           <ul class="post-list" role="list">
-            {articles.map(({ data, Note }) => (
+            {articles.map(({ data, body, Note }) => (
               <li class="reading-list__item">
                 <h3 class="post-list__title">
                   <a href={data.url}>{data.title}</a>
@@ -39,13 +39,21 @@ for (const article of articles) {
                 <p class="reading-list__meta">
                   <span>{data.author}</span>
                   <span aria-hidden="true">·</span>
+                  {data.format === 'video' && (
+                    <>
+                      <span>영상</span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   <time class="post-list__date" datetime={data.addedDate.toISOString()}>
                     {formatMonthDay(data.addedDate)}
                   </time>
                 </p>
-                <div class="post-list__description reading-list__note">
-                  <Note />
-                </div>
+                {body?.trim() && (
+                  <div class="post-list__description reading-list__note">
+                    <Note />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
