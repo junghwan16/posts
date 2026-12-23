@@ -15,8 +15,10 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 
-// Paper grain. Wax catches on the raised parts first.
-float tooth(vec2 p){return vn(p*.74)*.50+vn(p*.33+17.)*.30+vn(p*1.5+5.)*.20;}
+// Paper grain. Wax catches on the raised parts first. Each size of grain is turned its own way, or its square cells show.
+float tooth(vec2 p){
+  return vn(mat2(0.8139,-0.5810,0.5810,0.8139)*p*.52)*.34+vn(mat2(0.2963,-0.9551,0.9551,0.2963)*p*1.08+17.)*.36+vn(mat2(-0.4611,-0.8874,0.8874,-0.4611)*p*2.1+5.)*.30;
+}
 // Pressure of parallel strokes: ang is their angle, w their width in px.
 float wax(vec2 p,float ang,float w,float seed){
   vec2 q=rot(ang)*p;

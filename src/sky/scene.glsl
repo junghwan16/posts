@@ -30,7 +30,8 @@ float star(vec2 p,float r,float seed){
   return dot(q-tip,nrm)*sign(nrm.x)+n;
 }
 // Paints one part of a figure.
-void fig(inout vec4 c,vec3 col,float d,float a){over(c,col,a*inside(d,.62));}
+// Outlines get crisper as the canvas gets denser.
+void fig(inout vec4 c,vec3 col,float d,float a){over(c,col,a*inside(d,.62*min(1.,1.5/u_dpr)));}
 vec2 shake(vec2 p,float t){return (vec2(vn(p*.4+t),vn(p*.4+t+9.))-.5)*.7;}
 vec4 layer(float i,vec2 p){return texture2D(u_backdrop,vec2(p.x/u_res.x,(i+clamp(1.-p.y/u_res.y,.002,.998))/3.));}
 

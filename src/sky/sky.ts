@@ -9,6 +9,10 @@ const OPENING_MS = 2100;
 const MAX_DRAWN = 12;
 const FRAME_MS = 1000 / 30;
 const LAYERS = 3;
+// Canvas pixels per CSS px, sharpest first. It steps down where frames come slowly.
+const DENSITIES = [2, 1.5, 1.15, 0.85];
+const MAX_PIXELS = 3_200_000;
+const SLOW_MS = 46;
 
 const root = document.documentElement;
 const canvas = document.querySelector<HTMLCanvasElement>('.sky');
@@ -73,11 +77,29 @@ function isFirstPage() {
   return true;
 }
 
+function savedDensity() {
+  try {
+    return Math.min(DENSITIES.length - 1, Number(sessionStorage.getItem('sky-density')) || 0);
+  } catch {
+    return 0;
+  }
+}
+function saveDensity(step: number) {
+  try {
+    sessionStorage.setItem('sky-density', String(step));
+  } catch {
+    // The next page then finds out again.
+  }
+}
+
 function showStill(target: HTMLCanvasElement) {
   const { night } = skyAt(currentHour());
   const hour = currentHour();
   const name = night > 0.5 ? 'night' : hour > 16.5 || hour < 7 ? 'dusk' : 'day';
-  target.style.backgroundImage = `url(${import.meta.env.BASE_URL.replace(/\/$/, '')}/images/sky/${name}.webp)`;
+  const file = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/images/sky/${name}`;
+  target.style.backgroundImage = `url(${file}.webp)`;
+  // Sharper, for browsers that can read it. Others ignore this line.
+  target.style.backgroundImage = `image-set(url(${file}.avif) type("image/avif"), url(${file}.webp) type("image/webp"))`;
   paintHeader();
 }
 
@@ -108,6 +130,11 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
   let width = 0;
   let height = 0;
   let scale = 1;
+  let density = savedDensity();
+  let frames = 0;
+  let slowFrames = 0;
+  let paceTime = 0;
+  let paused = true;
   let painted = '';
   let pointer = [-999, -999];
   let poke = { x: -999, y: -999, at: -Infinity };
@@ -126,7 +153,8 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     height = target.clientHeight;
     scale = Math.min(
       window.devicePixelRatio || 1,
-      width < 700 ? 2 : 1.5,
+      DENSITIES[density],
+      Math.sqrt(MAX_PIXELS / (width * height)),
       maxTexture / width,
       maxTexture / (height * LAYERS)
     );
@@ -137,6 +165,22 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     painted = '';
     schedule();
+  }
+
+  /** Draws fewer pixels from now on if most frames of the last second and a half were late. */
+  function keepPace(gap: number) {
+    frames++;
+    if (gap > SLOW_MS) slowFrames++;
+    paceTime += gap;
+    if (paceTime < 1500 || frames < 4) return;
+    // Densities above the screen's own change nothing, so they are skipped.
+    const lower = DENSITIES.findIndex((value, step) => step > density && value < scale - 0.05);
+    if (slowFrames > frames * 0.6 && lower > 0) {
+      density = lower;
+      saveDensity(density);
+      resize();
+    }
+    paceTime = frames = slowFrames = 0;
   }
 
   function draw(now: number) {
@@ -233,8 +277,17 @@ function start(target: HTMLCanvasElement, head: HTMLElement) {
 
   function render(now: number) {
     frame = 0;
-    if (lost || !onScreen || document.hidden) return;
-    if (reducedMotion.matches || now - lastFrame >= FRAME_MS - 4) draw(now);
+    if (lost || !onScreen || document.hidden) {
+      paused = true;
+      return;
+    }
+    const gap = now - lastFrame;
+    if (reducedMotion.matches || gap >= FRAME_MS - 4) {
+      // The first frame after a pause says nothing about speed.
+      if (!paused && !reducedMotion.matches) keepPace(gap);
+      paused = false;
+      draw(now);
+    }
     // Under reduced motion the drawing stands still and only follows the clock.
     if (reducedMotion.matches) timer = window.setTimeout(schedule, 60_000);
     else schedule();

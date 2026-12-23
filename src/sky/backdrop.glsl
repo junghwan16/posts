@@ -72,6 +72,6 @@ void main(){
   vec4 c=vec4(0.);
   if(u_layer<.5)paintSky(c,p);else if(u_layer<1.5)paintLand(c,p);else paintSlope(c,p);
   // Bare paper where the wax missed, more so lower down
-  c*=1.-.55*(1.-headerMask(p))*(1.-lay(.86-.30*smoothstep(.74,1.,p.y/u_res.y),p));
+  c*=1.-.55*(1.-headerMask(p))*(1.-lay(.86-.10*smoothstep(.74,1.,p.y/u_res.y),p));
   gl_FragColor=c;
 }
