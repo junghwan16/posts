@@ -178,6 +178,49 @@ a {
   font-weight: 500;
 }
 
+/* Sky behind the header (src/components/Sky.astro) */
+
+.sky {
+  display: none;
+}
+
+@media screen {
+  [data-sky] {
+    --sky-height: 15.625rem;
+  }
+
+  [data-sky] .sky {
+    display: block;
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: var(--sky-height);
+    background: 50% 100% / cover no-repeat;
+    pointer-events: none;
+  }
+
+  /* Start the page below the sky: its height, less the padding and header above, plus a gap. */
+  [data-sky] .site-header {
+    margin-bottom: calc(var(--sky-height) - clamp(1.25rem, 3vw, 2rem) - 2.75rem + 1.4rem);
+  }
+
+  [data-sky] .site-header a {
+    color: var(--on-sky, var(--ink));
+  }
+
+  [data-sky] .site-header a:focus-visible {
+    outline-color: currentColor;
+  }
+
+  @media (min-width: 44rem) {
+    [data-sky] {
+      --sky-height: 19.375rem;
+    }
+  }
+}
+
 /* Post index */
 
 .post-year + .post-year {
