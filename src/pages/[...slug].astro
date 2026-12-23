@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Meadow from '../components/Meadow.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import TocList from '../components/TocList.astro';
+import Visuals from '../components/Visuals.astro';
 import Base from '../layouts/Base.astro';
 import { formatDate, getReadingTime } from '../utils/readingTime';
 
@@ -27,6 +28,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const tocHeadings = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
 const hasToc = tocHeadings.length >= 2;
+const { hasMath, hasVisuals } = remarkPluginFrontmatter;
 const readingTime = getReadingTime(post.body);
 const formattedDate = formatDate(post.data.pubDate);
 
@@ -40,7 +42,7 @@ const tocTitleId = pageAnchor('toc-title');
 const proseId = pageAnchor('article-prose');
 ---
 
-<Base title={post.data.title} description={post.data.description} mainId={topId} hasMath={remarkPluginFrontmatter.hasMath}>
+<Base title={post.data.title} description={post.data.description} mainId={topId} hasMath={hasMath} hasVisuals={hasVisuals}>
   <div class:list={['article-layout', { 'article-layout--with-toc': hasToc }]}>
     <article class="article-column">
       <SiteHeader />
@@ -108,4 +110,5 @@ const proseId = pageAnchor('article-prose');
   <script>
     import '../scripts/article';
   </script>
+  {hasVisuals && <Visuals />}
 </Base>

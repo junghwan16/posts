@@ -1,0 +1,339 @@
+/*
+ * Blocks drawn by src/markdown/visuals.mjs. Loaded only on posts that use one.
+ * They sit on the page like the text around them. Color only marks what is lost and when a commit runs.
+ */
+
+.prose .visual {
+  margin: 2.6rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+/* No more specific than the rules below, yet enough to undo the prose styles whatever the load order. */
+.prose .visual :where(p, dl, dt, dd, ol, ul, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visual .visual__title {
+  margin-bottom: 0.9rem;
+  color: var(--secondary);
+}
+
+.visual button {
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Scenes: a list without JavaScript, one at a time with it. All share one cell, so the height never jumps. */
+
+.visual .scene + .scene {
+  margin-top: 1.75rem;
+}
+
+.visual.is-live .stage {
+  display: grid;
+}
+
+.visual.is-live .scene {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.visual.is-live .scene.is-on {
+  visibility: visible;
+  opacity: 1;
+}
+
+.visual :is(.scene__title, .track__title) {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.visual .scene__number {
+  margin-right: 0.35em;
+  color: var(--secondary);
+  font-weight: 400;
+}
+
+/* The numbers below already say it. */
+.visual.is-live .scene__number {
+  display: none;
+}
+
+.visual .values {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  row-gap: 0.45rem;
+  margin: 0.8rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.visual .values dt {
+  color: var(--secondary);
+}
+
+.visual .value.is-changed {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.visual .value.value--lost {
+  color: var(--crayon-red);
+}
+
+.visual .pieces {
+  display: grid;
+  grid-auto-columns: minmax(0, 6rem);
+  grid-auto-flow: column;
+  line-height: 1.5;
+}
+
+.visual .piece {
+  color: var(--secondary);
+}
+
+.visual .piece__label {
+  display: block;
+}
+
+.visual :is(.piece--work, .piece--done) {
+  color: var(--ink);
+}
+
+.visual .piece--lost {
+  color: var(--crayon-red);
+}
+
+.visual .piece--lost .piece__label {
+  text-decoration: line-through;
+}
+
+.visual .visual__bar {
+  display: flex;
+  margin: 0.35rem 0 0 -0.75rem;
+}
+
+.visual :is(.visual__dot, .visual__turn) {
+  flex: 0 1 2.25rem;
+  min-width: 0;
+}
+
+.visual .visual__dot[aria-current='step'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.visual .visual__turn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.visual .visual__play {
+  margin-left: auto;
+  padding-left: 0.75rem;
+}
+
+/* Time bar */
+
+.visual .slider {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+.visual .slider__time {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reaches past the tracks by half a thumb on each side, so the thumb stands right above the cut. */
+.visual .slider input {
+  display: block;
+  width: calc(100% + 1.125rem);
+  height: 2.75rem;
+  margin: 0 -0.5625rem;
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.visual .slider input::-webkit-slider-runnable-track {
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.visual .slider input::-moz-range-track {
+  height: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.visual .slider input::-webkit-slider-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: -0.46875rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--secondary);
+  -webkit-appearance: none;
+}
+
+.visual .slider input::-moz-range-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+
+.visual .track + .track {
+  margin-top: 1.6rem;
+}
+
+.visual .track__line {
+  position: relative;
+  height: 3.9rem;
+  margin-top: 0.35rem;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.visual .bar {
+  position: absolute;
+  top: 1.6rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--line-strong);
+}
+
+.visual .bar--other {
+  background: var(--line);
+}
+
+.visual .bar span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding-bottom: 0.2rem;
+  white-space: nowrap;
+}
+
+.visual .mark {
+  position: absolute;
+  top: 1.6rem;
+  width: 0;
+}
+
+.visual .mark::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--crayon-green);
+}
+
+.visual .mark span {
+  position: absolute;
+  top: 0.8rem;
+  left: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.visual .cut {
+  position: absolute;
+  top: 1.35rem;
+  width: 0.125rem;
+  height: 1rem;
+  margin-left: -0.0625rem;
+  border-radius: 1rem;
+  background: var(--ink);
+}
+
+.visual .result + .result {
+  margin-top: 0.3rem;
+}
+
+.visual .result__when {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.visual .stamp {
+  margin-right: 0.35em;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.visual .result--lost .stamp {
+  color: var(--crayon-red);
+}
+
+.visual.is-live .results {
+  display: grid;
+}
+
+.visual.is-live .result {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+}
+
+.visual.is-live .result.is-on {
+  visibility: visible;
+}
+
+.visual.is-live .result__when {
+  display: none;
+}
+
+@media (hover: hover) {
+  .visual button:not([aria-disabled='true']):hover {
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .visual.is-live .scene.is-on {
+    transition: opacity 0.25s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .visual :is(.bar, .mark::before, .cut) {
+    background: CanvasText;
+  }
+}
+
+@media print {
+  .visual.is-live :is(.stage, .results) {
+    display: block;
+  }
+
+  .visual.is-live :is(.scene, .result) {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .visual :is(.visual__bar, .slider, .cut) {
+    display: none;
+  }
+}
