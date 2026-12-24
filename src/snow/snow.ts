@@ -1,4 +1,4 @@
-// Snow drawn with dots and stars on a grid. It falls behind the text, down to the ground at the foot of the page.
+// Snow drawn with dots and stars on a grid. It falls behind the text and piles up on the ground at the foot of the page.
 
 /** Whatever flakes pass behind */
 const TEXT =
@@ -48,30 +48,72 @@ const snap = (value: number) => Math.round(value * scale) / scale;
 
 /* The ground */
 
-/** How high the snow lies, in whole cells, so the slopes come out in steps */
-function depth(column: number) {
+/** How many dots lie on each column of the page */
+let heap: number[] = [];
+let clock = 0;
+
+/** How high a column may grow. The rises and hollows show more and more as the snow gets deeper. */
+function limit(column: number) {
   const x = column * CELL;
-  const swell = 1.1 + 0.55 * Math.sin(x / 260 + 3.7) + 0.3 * Math.sin(x / 97 + 1) + 0.35 * Math.sin(x / 611);
-  return Math.max(1, Math.round((swell * ground!.clientHeight) / 2.3 / CELL));
+  const swell = 1.3 + 0.5 * Math.sin(x / 260 + 3.7) + 0.25 * Math.sin(x / 97 + 1) + 0.25 * Math.sin(x / 611);
+  return Math.max(3, Math.round((swell * ground!.clientHeight) / 2.3 / CELL));
+}
+
+const thin = (column: number) => Math.max(1, Math.round(limit(column) * 0.2));
+
+/** How full the ground is by now, from 0 to 1 */
+const fullness = () => (still.matches ? 1 : 1 - Math.exp(-clock / 55));
+
+function drawColumn(column: number) {
+  if (!ground || !earth) return;
+  const height = ground.clientHeight;
+  const left = snap(column * CELL);
+  earth.clearRect(left, 0, snap((column + 1) * CELL) - left, height);
+  for (let row = 0; row < heap[column]; row += 1) {
+    // Thick at the surface, thinning out below, like a halftone
+    const size = heap[column] - row <= 2 || (column + row) % 2 === 0 ? 2.5 : 1.5;
+    const gap = (CELL - size) / 2;
+    earth.fillRect(snap(column * CELL + gap), snap(height - (row + 1) * CELL + gap), size, size);
+  }
 }
 
 function drawGround() {
   if (!ground || !earth) return;
-  const width = ground.clientWidth;
-  const height = ground.clientHeight;
-  ground.width = Math.round(width * scale);
-  ground.height = Math.round(height * scale);
+  ground.width = Math.round(ground.clientWidth * scale);
+  ground.height = Math.round(ground.clientHeight * scale);
   earth.setTransform(scale, 0, 0, scale, 0, 0);
   earth.fillStyle = color;
-  for (let column = 0; column * CELL < width; column += 1) {
-    const rows = depth(column);
-    for (let row = 0; row < rows; row += 1) {
-      // Thick at the surface, thinning out below, like a halftone
-      const size = row < 2 || (column + row) % 2 === 0 ? 2.5 : 1.5;
-      const gap = (CELL - size) / 2;
-      earth.fillRect(snap(column * CELL + gap), snap(height - (rows - row) * CELL + gap), size, size);
-    }
+  // Keep what has piled up when the window changes.
+  const columns = Math.ceil(ground.clientWidth / CELL);
+  heap = Array.from({ length: columns }, (_, column) => Math.min(heap[column] ?? thin(column), limit(column)));
+  settle(Infinity);
+  for (let column = 0; column < columns; column += 1) drawColumn(column);
+}
+
+/** Drop one dot on a column. It rolls down to the lower side, so the snow lies in soft slopes. */
+function land(column: number) {
+  let c = Math.min(Math.max(column, 0), heap.length - 1);
+  for (let step = 0; step < 12; step += 1) {
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const lower = [c + side, c - side].find((n) => heap[n] < heap[c] && heap[n] < limit(n));
+    if (lower === undefined) break;
+    c = lower;
   }
+  if (heap[c] >= limit(c)) {
+    // Deep snow sinks a little somewhere, so there is always room for more.
+    c = Math.floor(Math.random() * heap.length);
+    if (heap[c] > thin(c)) heap[c] -= 1;
+  } else {
+    heap[c] += 1;
+  }
+  drawColumn(c);
+}
+
+/** Fine snow, too small to see falling, keeps the ground up with the time that has passed. */
+function settle(most: number) {
+  let missing = 0;
+  for (let c = 0; c < heap.length; c += 1) missing += thin(c) + (limit(c) - thin(c)) * fullness() * 0.94 - heap[c];
+  for (let i = 0; i < Math.min(missing, most); i += 1) land(Math.floor(Math.random() * heap.length));
 }
 
 /* The page */
@@ -129,6 +171,8 @@ function cover(force = false) {
 
 /* Falling */
 
+const surface = (column: number) => pageHeight - (heap[column] ?? 0) * CELL;
+
 function newFlake(y: number): Flake {
   const kind = Math.random();
   return {
@@ -143,8 +187,9 @@ function fall(seconds: number) {
   for (const flake of flakes) {
     flake.y += flake.speed * seconds;
     if (Math.random() < 0.012) flake.x += Math.random() < 0.65 ? 1 : -1;
-    const lost = flake.y > to || flake.x < 0 || flake.x * CELL > pageWidth;
-    if (lost || flake.y > pageHeight - depth(flake.x) * CELL) Object.assign(flake, newFlake(from));
+    const landed = flake.y > surface(flake.x);
+    if (landed) land(flake.x);
+    if (landed || flake.y > to || flake.x < 0 || flake.x * CELL > pageWidth) Object.assign(flake, newFlake(from));
   }
 }
 
@@ -160,7 +205,7 @@ function drawAir() {
   for (const { x, y, kind } of flakes) {
     const row = Math.floor(y / CELL);
     if (solid[row * solidWidth + x] || (kind === 3 && solid[(row + 1) * solidWidth + x])) continue;
-    if (y > pageHeight - depth(x) * CELL) continue;
+    if (y > surface(x)) continue;
     const left = (x + 0.5) * CELL;
     const top = (row + 0.5) * CELL;
     if (railBox && left > railBox.left - CELL && left < railBox.right) {
@@ -186,6 +231,8 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, 0.1);
   previous = now;
   if (!on || !pageHeight || still.matches) return;
+  clock += seconds;
+  settle(3);
   fall(seconds);
   drawAir();
 }

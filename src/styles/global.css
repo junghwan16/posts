@@ -914,7 +914,7 @@ a {
   .ground {
     display: block;
     width: 100%;
-    height: 7rem;
+    height: 11rem;
     margin-top: auto;
     color: var(--snow);
     pointer-events: none;
