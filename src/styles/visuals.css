@@ -89,7 +89,7 @@
 }
 
 .visual .value.value--lost {
-  color: var(--crayon-red);
+  color: var(--red);
 }
 
 .visual .pieces {
@@ -112,7 +112,7 @@
 }
 
 .visual .piece--lost {
-  color: var(--crayon-red);
+  color: var(--red);
 }
 
 .visual .piece--lost .piece__label {
@@ -247,7 +247,7 @@
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--crayon-green);
+  background: var(--green);
 }
 
 .visual .mark span {
@@ -284,7 +284,7 @@
 }
 
 .visual .result--lost .stamp {
-  color: var(--crayon-red);
+  color: var(--red);
 }
 
 .visual.is-live .results {

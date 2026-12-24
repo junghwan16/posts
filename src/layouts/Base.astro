@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Snow from '../components/Snow.astro';
 import katexStyles from 'katex/dist/katex.min.css?url';
 import visualStyles from '../styles/visuals.css?url';
 
@@ -20,7 +21,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)" />
     {description && <meta name="description" content={description} />}
     <link rel="alternate" type="application/rss+xml" title="글 목록" href={`${base}/rss.xml`} />
@@ -29,7 +30,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Batang:wght@700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap"
     />
     <link
       rel="stylesheet"
@@ -44,6 +45,6 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <main class="page-main" id={mainId} tabindex="-1">
       <slot />
     </main>
-    <slot name="end" />
+    <Snow />
   </body>
 </html>
