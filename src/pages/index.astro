@@ -1,7 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
 import SiteHeader from '../components/SiteHeader.astro';
-import Sky from '../components/Sky.astro';
 import Base from '../layouts/Base.astro';
 import { formatMonthDay } from '../utils/readingTime';
 
@@ -21,7 +20,6 @@ for (const post of posts) {
 
 <Base title="글 목록" description="소프트웨어 개발과 팀의 일하는 방식에 관한 글">
   <div class="index-container">
-    <Sky />
     <SiteHeader current="index" />
     <h1 class="visually-hidden">글 목록</h1>
     {

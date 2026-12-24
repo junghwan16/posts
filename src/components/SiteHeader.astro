@@ -1,4 +1,6 @@
 ---
+import AsciiName from './AsciiName.astro';
+
 interface Props {
   current?: 'index' | 'reading';
 }
@@ -7,11 +9,14 @@ const { current } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
-<div class="site-header">
-  <a href={`${base}/`} class="site-header__name">조정환</a>
+<div class:list={['site-header', { 'site-header--name': current }]}>
+  <a href={`${base}/`} class="site-header__name">
+    {current ? <><span class="visually-hidden">조정환</span><AsciiName /></> : '조정환'}
+  </a>
   <nav class="site-header__nav" aria-label="블로그">
     <a href={`${base}/`} aria-current={current === 'index' ? 'page' : undefined}>모든 글</a>
     <a href={`${base}/reading/`} aria-current={current === 'reading' ? 'page' : undefined}>읽을거리</a>
     <a href={`${base}/rss.xml`}>RSS</a>
+    <button class="snow-toggle" type="button" aria-label="눈 내리기" title="눈 내리기" hidden>*</button>
   </nav>
 </div>

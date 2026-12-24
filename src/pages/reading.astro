@@ -1,7 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
 import SiteHeader from '../components/SiteHeader.astro';
-import Sky from '../components/Sky.astro';
 import Base from '../layouts/Base.astro';
 import { formatMonthDay } from '../utils/readingTime';
 
@@ -23,7 +22,6 @@ for (const article of articles) {
 
 <Base title="읽을거리" description="다른 곳에서 읽고 나누고 싶은 글">
   <div class="index-container">
-    <Sky />
     <SiteHeader current="reading" />
     <h1 class="visually-hidden">읽을거리</h1>
     {

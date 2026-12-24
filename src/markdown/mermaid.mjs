@@ -43,22 +43,22 @@ function painter(theme, { background, surface, tint, ink, line, border, pie }) {
 }
 
 const light = painter('redux', {
-  background: '#faf8f4',
-  surface: '#edf2e1',
-  tint: '#fbeec6',
-  ink: '#2a2930',
-  line: '#66625f',
-  border: '#8aa07f',
+  background: '#fcfcfb',
+  surface: '#f3f3f1',
+  tint: '#eeeeeb',
+  ink: '#26262a',
+  line: '#63636a',
+  border: '#a9a9a6',
   pie: ['#aecb95', '#f4d182', '#97bfda', '#eaa28b', '#cbabc8', '#ddcba6'],
 });
 
 const dark = painter('redux-dark', {
   background: '#171512',
-  surface: '#20251c',
-  tint: '#3a331b',
+  surface: '#211f1b',
+  tint: '#29261f',
   ink: '#efebe3',
   line: '#a8a298',
-  border: '#6f8567',
+  border: '#6b655a',
   pie: ['#3f5a39', '#6b5522', '#2f4c66', '#743f30', '#553a55', '#574a30'],
 });
 
