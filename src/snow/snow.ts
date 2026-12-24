@@ -165,7 +165,7 @@ function cover(force = false) {
   canvas!.style.top = `${from}px`;
 
   const wanted = on ? Math.round((pageWidth * height) / (document.querySelector('.prose') ? 7000 : 4600)) : 0;
-  flakes = flakes.filter(({ y }) => y > from && y < to).slice(0, wanted);
+  flakes = flakes.filter(({ x, y }) => x * CELL < pageWidth && y > from && y < to).slice(0, wanted);
   while (flakes.length < wanted) flakes.push(newFlake(from + Math.random() * height));
 }
 
@@ -189,7 +189,10 @@ function fall(seconds: number) {
     if (Math.random() < 0.012) flake.x += Math.random() < 0.65 ? 1 : -1;
     const landed = flake.y > surface(flake.x);
     if (landed) land(flake.x);
-    if (landed || flake.y > to || flake.x < 0 || flake.x * CELL > pageWidth) Object.assign(flake, newFlake(from));
+    if (landed || flake.y > to) Object.assign(flake, newFlake(from));
+    // Blown off one side, back in on the other
+    const columns = Math.ceil(pageWidth / CELL);
+    flake.x = (flake.x + columns) % columns;
   }
 }
 
