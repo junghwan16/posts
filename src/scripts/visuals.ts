@@ -1,32 +1,11 @@
 // Controls for the blocks drawn by src/markdown/visuals.mjs. The words are already on the page.
+import { button, choicesFor, sliderFor, status, still } from './controls';
+import { chart } from './chart';
+import { flow } from './flow';
+import { quiz } from './quiz';
 
-function button(className: string, text: string, label?: string) {
-  const node = document.createElement('button');
-  node.type = 'button';
-  node.className = className;
-  node.textContent = text;
-  if (label) node.setAttribute('aria-label', label);
-  return node;
-}
-
-function sliderFor(name: string, max: number, step: number, value: number) {
-  const slider = document.createElement('label');
-  slider.className = 'slider';
-  const time = document.createElement('span');
-  time.className = 'slider__time';
-  const title = document.createElement('span');
-  title.className = 'slider__name';
-  title.append(`${name} `, time);
-  const range = document.createElement('input');
-  range.type = 'range';
-  range.min = '0';
-  range.max = String(max);
-  range.step = String(step);
-  range.value = String(value);
-  range.setAttribute('aria-label', name);
-  slider.append(title, range);
-  return { slider, time, range };
-}
+/** src/widgets/이름.ts, each with a default export that fills its figure. */
+const widgets = import.meta.glob<(figure: HTMLElement) => void>('../widgets/*.ts', { eager: true, import: 'default' });
 
 function steps(figure: HTMLElement) {
   const scenes = Array.from(figure.querySelectorAll<HTMLElement>('.scene'));
@@ -43,9 +22,7 @@ function steps(figure: HTMLElement) {
   bar.className = 'visual__bar';
   bar.append(back, ...dots, next, play);
   // Read out by screen readers when the scene changes.
-  const spoken = document.createElement('p');
-  spoken.className = 'visually-hidden';
-  spoken.setAttribute('role', 'status');
+  const spoken = status();
 
   function draw() {
     const last = scenes.length - 1;
@@ -148,17 +125,13 @@ function timeline(figure: HTMLElement) {
   draw();
 }
 
-const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-
 /** Shows one state at a time. Bars and dots glide from where they stood in the state before. */
 function states(figure: HTMLElement) {
   const { control, name = '' } = figure.dataset;
   const all = Array.from(figure.querySelectorAll<HTMLElement>('.state'));
   const nameOf = (state: HTMLElement) => state.querySelector<HTMLElement>('.state__name')!;
   const pieces = all.map((state) => Array.from(state.querySelectorAll<HTMLElement>('.runs__line, .bars__line')));
-  const spoken = document.createElement('p');
-  spoken.className = 'visually-hidden';
-  spoken.setAttribute('role', 'status');
+  const spoken = status();
   let current = 0;
 
   function glide(from: number, to: number) {
@@ -195,28 +168,14 @@ function states(figure: HTMLElement) {
     all[0].parentElement!.before(slider);
     draw(false);
   } else {
-    const choices = document.createElement('div');
-    choices.className = 'choices';
-    choices.setAttribute('role', 'group');
-    choices.setAttribute('aria-label', name);
-    const buttons = all.map((state, index) => {
-      const choice = button('choice', '');
-      const words = document.createElement('span');
-      words.append(...nameOf(state).cloneNode(true).childNodes);
-      choice.append(words);
-      choice.addEventListener('click', () => pick(index));
-      return choice;
+    const words = all.map((state) => {
+      const label = document.createDocumentFragment();
+      label.append(...nameOf(state).cloneNode(true).childNodes);
+      return label;
     });
-    const pick = (index: number, speak = true) => {
-      buttons.forEach((choice, at) => choice.setAttribute('aria-pressed', String(at === index)));
-      show(index, speak);
-    };
-    const title = document.createElement('p');
-    title.className = 'slider__name';
-    title.textContent = name;
-    choices.append(...buttons);
-    all[0].parentElement!.before(title, choices);
-    pick(0, false);
+    const { title, group } = choicesFor(name, words, (index) => show(index));
+    all[0].parentElement!.before(title, group);
+    show(0, false);
   }
   figure.append(spoken);
 }
@@ -286,16 +245,23 @@ function clock(figure: HTMLElement) {
     draw();
   });
   const top = document.createElement('div');
+  // The slider spans the days alone, so its thumb stands above the line.
   top.className = 'clock';
   top.append(slider, play);
   figure.querySelector('.bars')!.before(top);
   draw();
 }
 
+const kinds: Record<string, (figure: HTMLElement) => void> = { steps, timeline, chart, quiz, flow };
+
 for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
-  if (figure.dataset.visual === 'steps') steps(figure);
-  else if (figure.dataset.visual === 'timeline') timeline(figure);
-  else if (figure.dataset.control) states(figure);
-  else if (figure.dataset.clock) clock(figure);
-  figure.classList.add('is-live');
+  const { visual = '', widget, control, clock: hasClock } = figure.dataset;
+  const start = widget ? widgets[`../widgets/${widget}.ts`] : control ? states : hasClock ? clock : kinds[visual];
+  // One broken picture leaves the others, and its own words, as they are.
+  try {
+    start?.(figure);
+    figure.classList.add('is-live');
+  } catch (error) {
+    console.error(error);
+  }
 }

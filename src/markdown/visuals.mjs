@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs';
 import { broken } from './broken.mjs';
 
 /**
- * ```steps, ```timeline, ```bars and ```runs blocks, drawn as plain HTML at build time. src/scripts/visuals.ts
- * only adds the controls, so without JavaScript a block still reads from top to bottom.
+ * ```steps, ```timeline, ```bars, ```runs, ```chart, ```quiz, ```flow and ```widget blocks, drawn as plain HTML at
+ * build time. src/scripts/visuals.ts only adds the controls, so without JavaScript a block still reads from top to
+ * bottom.
  *
  * ```steps 제목                       ```timeline 제목
  * # 장면 하나                          길이: 16초
@@ -43,6 +45,28 @@ import { broken } from './broken.mjs';
  * …
  * = 화요일 오전
  * …
+ *
+ * ```chart 제목                        A line to point at. Moves to the nearest point.
+ * 가로: 기다린 시간, 시간                  A name and a unit for each axis.
+ * 세로: 놓친 노출, 건
+ * # 토요일                            A line. One or two of them.
+ * 0: 30, 1: 19, 2: 14
+ * ```
+ *
+ * ```quiz 물음                         Asks before the text tells. One "(o)" is right.
+ * (x) 토요일이 채워진다: 왜 아닌지 알려 주는 글.
+ * (o) 일요일이 두 배가 된다: 왜 그런지 알려 주는 글.
+ * ```
+ *
+ * ```flow 제목                         Tasks to run, fail and run again, as Airflow would.
+ * 실패: notify                        Fails on the first run. May be left out.
+ * wait -> aggregate
+ * aggregate -> export, notify
+ * ```
+ *
+ * ```widget 이름: 제목                   A picture with code of its own, src/widgets/이름.ts.
+ * 자바스크립트가 없을 때 대신 보이는 글.
+ * ```
  */
 
 const STATES = { 대기: 'wait', '처리 중': 'work', 끝: 'done', 멈춤: 'stop', 놓침: 'lost' };
@@ -316,7 +340,84 @@ function pictures(kind, draw) {
   };
 }
 
-const kinds = { steps, timeline, bars: pictures('bars', bars), runs: pictures('runs', runs) };
+function chart(source, title) {
+  const { head, parts } = split(source);
+  const axis = (name) => {
+    const [, label, unit] = head.find((line) => line.startsWith(`${name}: `))?.match(/^[^:]+: ([^,]+), (.+)$/) ?? [];
+    if (!label) throw new Error(`"${name}: 이름, 단위" 줄이 필요합니다.`);
+    return { label, unit };
+  };
+  const [x, y] = [axis('가로'), axis('세로')];
+  if (parts.length < 1 || parts.length > 2) throw new Error('"# 줄 이름"이 하나나 둘 필요합니다.');
+  const series = parts.map(({ title: name, lines }) => {
+    const points = lines.join(', ').split(', ').map((point) => point.match(/^([\d.]+): ([\d.]+)$/)?.slice(1).map(Number));
+    if (points.length < 2 || !points.every(Boolean)) throw new Error(`"${name}"에서 읽을 수 없는 점이 있습니다.`);
+    if (!points.every(([at], index) => index === 0 || at > points[index - 1][0])) throw new Error(`"${name}"의 점이 가로 순서대로가 아닙니다.`);
+    return { name, points };
+  });
+  const places = series[0].points.map(([at]) => at);
+  if (!series.every(({ points }) => points.length === places.length && points.every(([at], index) => at === places[index]))) {
+    throw new Error('모든 줄의 가로 값이 같아야 합니다.');
+  }
+  const [first, last] = [places[0], places.at(-1)];
+  const top = Math.max(...series.flatMap(({ points }) => points.map(([, value]) => value)));
+  const spot = ([at, value]) => [((at - first) / (last - first)) * 100, 100 - (value / top) * 100].map((n) => Number(n.toFixed(2)));
+  const lines = series.map(({ points }, index) => {
+    const path = points.map((point) => spot(point).join(' ')).join(' L');
+    return `${index === 0 && series.length === 1 ? `<path class="chart__area" fill="none" d="M${path} L100 100 L0 100Z"/>` : ''}<path class="chart__line${index ? ' chart__line--other' : ''}" fill="none" d="M${path}"/>`;
+  });
+  const unit = escape(y.unit);
+  const names = series.length > 1 ? `<p class="chart__names" aria-hidden="true">${series.map(({ name }, index) => `<span><i class="chart__swatch${index ? ' chart__swatch--other' : ''}"></i> ${escape(name)}</span>`).join(' ')}</p>` : '';
+  const spoken = series.map(({ name, points }) => `${name}: ${points.map(([at, value]) => `${at}${x.unit} ${value}${y.unit}`).join(', ')}`).join('. ');
+  const data = { points: JSON.stringify(series), x: x.label, xunit: x.unit, y: y.label, yunit: y.unit, top };
+  return figure('chart', title, `<p class="visually-hidden chart__spoken">${escape(spoken)}</p>${names}<div class="chart"><div class="chart__plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines.join('')}</svg><span class="chart__top" aria-hidden="true">${top}${unit}</span><span class="chart__zero" aria-hidden="true">0</span></div><p class="chart__ends" aria-hidden="true"><span>${first}${escape(x.unit)}</span><span>${escape(x.label)}</span><span>${last}${escape(x.unit)}</span></p></div>`, data);
+}
+
+function quiz(source, title) {
+  const answers = source.trim().split('\n').map((line) => {
+    const [, mark, label, why] = line.match(/^\(([ox])\) (.+?): (.+)$/) ?? [];
+    if (!mark) throw new Error(`"(o) 답: 까닭"이나 "(x) 답: 까닭"이 아닌 줄입니다: ${line}`);
+    return { right: mark === 'o', label, why };
+  });
+  if (answers.length < 2 || answers.filter(({ right }) => right).length !== 1) throw new Error('답은 둘 이상, 맞는 답은 하나여야 합니다.');
+  const items = answers.map(({ right, label, why }) => `<li class="answer" data-right="${right}"><p class="answer__label">${inline(label)}</p><p class="answer__why"><span class="stamp">${right ? '맞다' : '아니다'}</span> ${inline(why)}</p></li>`);
+  return figure('quiz', title, `<ul class="answers">${items.join('')}</ul>`);
+}
+
+function flow(source, title) {
+  const lines = source.trim().split('\n').map((line) => line.trim());
+  const fails = lines[0].match(/^실패: (.+)$/)?.[1];
+  const next = new Map();
+  for (const line of fails ? lines.slice(1) : lines) {
+    const [, from, to] = line.match(/^(\S+) -> (.+)$/) ?? [];
+    if (!from) throw new Error(`"태스크 -> 태스크" 꼴이 아닌 줄입니다: ${line}`);
+    const targets = to.split(', ');
+    next.set(from, [...(next.get(from) ?? []), ...targets]);
+    for (const target of targets) if (!next.has(target)) next.set(target, []);
+  }
+  const names = [...next.keys()];
+  if (fails && !next.has(fails)) throw new Error(`실패할 태스크가 그림에 없습니다: ${fails}`);
+  // A task stands one step after the last task it waits for.
+  const depth = (name, seen = []) => {
+    if (seen.includes(name)) throw new Error(`태스크가 서로를 기다립니다: ${name}`);
+    const before = names.filter((other) => next.get(other).includes(name));
+    return before.length ? 1 + Math.max(...before.map((other) => depth(other, [...seen, name]))) : 0;
+  };
+  const levels = [];
+  for (const name of names) (levels[depth(name)] ??= []).push(name);
+  const task = (name) => `<li class="task" data-task="${escape(name)}" data-next="${escape(next.get(name).join(','))}"><code>${escape(name)}</code>${next.get(name).length ? `<span class="task__next"> 다음은 ${escape(next.get(name).join(', '))}</span>` : ''}</li>`;
+  return figure('flow', title, `<ol class="flow">${levels.map((level) => `<li class="flow__level"><ul>${level.map(task).join('')}</ul></li>`).join('')}</ol>`, fails ? { fails } : {});
+}
+
+function widget(source, title) {
+  const [, name, heading] = title.match(/^([a-z-]+): (.+)$/) ?? [];
+  if (!name) throw new Error('첫 줄에 "이름: 제목"이 필요합니다.');
+  if (!existsSync(new URL(`../widgets/${name}.ts`, import.meta.url))) throw new Error(`src/widgets/${name}.ts가 없습니다.`);
+  if (!source.trim()) throw new Error('자바스크립트가 없을 때 보일 글이 필요합니다.');
+  return figure('widget', heading, `<p class="widget__still">${inline(source.trim().replace(/\n/g, ' '))}</p>`, { widget: name });
+}
+
+const kinds = { chart, quiz, flow, widget, steps, timeline, bars: pictures('bars', bars), runs: pictures('runs', runs) };
 
 /** Replace the blocks before Markdown becomes HTML, while their titles are still at hand. */
 export function drawVisuals() {
