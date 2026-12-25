@@ -1,5 +1,5 @@
 // Which runs a schedule makes. The rules are checked against next_dagrun_info() of Airflow 2.11.2 and 3.4.1.
-import { choicesFor, code, make, sliderFor, status } from '../scripts/controls';
+import { SOFT, choicesFor, code, glide, make, scrubFor, status, swap } from '../scripts/controls';
 
 export type Run = { from: number; to: number; starts: number };
 export type Setting = { cron: string; interval: boolean; catchup: boolean; on: number };
@@ -31,90 +31,135 @@ const when = (at: number) => `${date(Math.floor(at))} ${at % 1 ? '10' : '0'}시`
 /** {{ ds }} is written in UTC, where midnight in Seoul is still the day before. */
 export const ds = (day: number) => (day === 1 ? '2025-12-31' : `2026-01-${String(day - 1).padStart(2, '0')}`);
 
+
+type Row = {
+  node: HTMLButtonElement;
+  span: HTMLElement;
+  from: ReturnType<typeof glide>;
+  to: ReturnType<typeof glide>;
+  starts: ReturnType<typeof glide>;
+  size: ReturnType<typeof glide>;
+};
+
 export default function schedule(figure: HTMLElement) {
   const setting: Setting = { cron: '@daily', interval: true, catchup: false, on: 5 };
-  const ways = ['Airflow 2에서 문자열', 'Airflow 3에서 문자열', 'CronDataIntervalTimetable'];
+  const ways = ['Airflow 2의 문자열', 'Airflow 3의 문자열', 'CronDataIntervalTimetable'];
   let way = 2;
-  let picked = 0;
+  /** The day a run's interval ends on. No two runs share one, so a run keeps its row when the settings change. */
+  let picked = 5;
 
   const sample = make('pre', 'lab__code');
   const rows = make('div', 'lab__runs');
   const detail = make('dl', 'values');
   const note = make('p', 'bars__note');
   const spoken = status();
-
+  const drawn = new Map<number, Row>();
   const percent = (at: number) => `${((at - 1) / LAST) * 100}%`;
 
-  function draw(speak = true) {
+  const values = ['실행 시작', 'data_interval_start', 'data_interval_end', '{{ ds }}'].map((name, index) => {
+    const term = make('dt');
+    term.append(index ? code(name) : name);
+    const value = make('dd');
+    detail.append(term, value);
+    return value;
+  });
+
+  function rowOf(run: Run, first: boolean): Row {
+    const node = make('button', 'lab__run');
+    node.type = 'button';
+    const line = make('span', 'runs__line');
+    const span = make('span', 'runs__span');
+    const dot = make('span', 'runs__start');
+    line.append(...Array.from({ length: LAST }, () => make('i')), span, dot);
+    node.append(line);
+    node.addEventListener('click', () => {
+      picked = run.to;
+      draw();
+    });
+    let ready = false;
+    const edges = () => {
+      span.style.left = percent(from.value.get());
+      span.style.width = `${(Math.max(to.value.get() - from.value.get(), 0) / LAST) * 100}%`;
+    };
+    // A new run grows back from the end of its days.
+    const from = glide(first ? run.from : run.to, () => ready && edges(), SOFT);
+    const to = glide(run.to, () => ready && edges(), SOFT);
+    const starts = glide(run.starts, (value) => (dot.style.left = percent(value)));
+    const size = glide(first ? 1 : 0, (value) => {
+      node.style.height = `${Math.max(value, 0) * 1.75}rem`;
+      node.style.opacity = `${Math.min(Math.max(value, 0), 1)}`;
+    }, SOFT);
+    ready = true;
+    edges();
+    return { node, span, from, to, starts, size };
+  }
+
+  function draw(speak = true, first = false) {
     const { cron, interval, catchup, on } = setting;
     const runs = runsOf(setting);
-    picked = Math.min(picked, Math.max(runs.length - 1, 0));
+    if (!runs.some(({ to }) => to === picked)) picked = runs[0]?.to ?? 0;
 
-    const written = way === 2 ? `CronDataIntervalTimetable(\n        "${cron}", timezone=SEOUL\n    )` : `"${cron}"`;
-    sample.replaceChildren(code(`with DAG(\n    start_date=pendulum.datetime(2026, 1, 1, tz=SEOUL),\n    schedule=${written},\n    catchup=${catchup ? 'True' : 'False'},\n)`));
+    const written = way === 2 ? ['    schedule=CronDataIntervalTimetable(', `        "${cron}", timezone=SEOUL`, '    ),'] : [`    schedule="${cron}",`];
+    const text = ['with DAG(', '    start_date=pendulum.datetime(2026, 1, 1, tz=SEOUL),', ...written, `    catchup=${catchup ? 'True' : 'False'},`, ')'];
+    const old = Array.from(sample.children, (line) => line.textContent);
+    if (old.join('\n') !== text.join('\n')) {
+      sample.replaceChildren(
+        ...text.map((line) => {
+          const part = make('code', '', line);
+          if (!first && !old.includes(line)) part.className = 'is-new';
+          return part;
+        })
+      );
+    }
 
-    rows.replaceChildren(
-      ...runs.map((run, index) => {
-        const row = make('button', 'lab__run');
-        row.type = 'button';
-        row.setAttribute('aria-pressed', String(index === picked));
-        const line = make('span', 'runs__line');
-        line.append(...Array.from({ length: LAST }, () => make('i')));
-        if (interval) {
-          const span = make('span', 'runs__span');
-          span.style.left = percent(run.from);
-          span.style.width = `${((run.to - run.from) / LAST) * 100}%`;
-          line.append(span);
-        }
-        const dot = make('span', 'runs__start');
-        dot.style.left = percent(run.starts);
-        line.append(dot);
-        row.setAttribute('aria-label', `${index + 1}번째 실행, ${when(run.starts)} 시작`);
-        row.append(line);
-        row.addEventListener('click', () => {
-          picked = index;
-          draw();
-          rows.querySelectorAll('button')[index]?.focus();
-        });
-        return row;
-      })
-    );
+    const keep = new Set(runs.map(({ to }) => to));
+    for (const [to, row] of drawn) {
+      if (keep.has(to)) continue;
+      drawn.delete(to);
+      row.node.disabled = true;
+      row.size.to(0);
+      window.setTimeout(() => row.node.remove(), 600);
+    }
+    runs.forEach((run, index) => {
+      let row = drawn.get(run.to);
+      if (!row) {
+        row = rowOf(run, first);
+        drawn.set(run.to, row);
+      }
+      // Stay in order among the rows that are on their way out.
+      const after = runs.slice(index + 1).map(({ to }) => drawn.get(to)?.node).find((node) => node?.isConnected);
+      if (!row.node.isConnected) rows.insertBefore(row.node, after ?? null);
+      row.size.to(1);
+      row.from.to(run.from);
+      row.to.to(run.to);
+      row.starts.to(run.starts);
+      row.span.style.opacity = interval ? '1' : '0';
+      row.node.setAttribute('aria-pressed', String(run.to === picked));
+      row.node.setAttribute('aria-label', `${index + 1}번째 실행, ${when(run.starts)} 시작`);
+    });
 
-    const run = runs[picked];
-    const values: [string, string][] = run
-      ? [
-          ['실행 시작', when(run.starts)],
-          ['data_interval_start', when(run.from)],
-          ['data_interval_end', when(run.to)],
-          ['{{ ds }}', ds(run.from)],
-        ]
-      : [];
-    detail.replaceChildren(
-      ...values.flatMap(([name, value]) => {
-        const term = make('dt');
-        term.append(name === '실행 시작' ? name : code(name));
-        return [term, make('dd', '', value)];
-      })
-    );
+    const run = runs.find(({ to }) => to === picked);
+    const texts = run ? [when(run.starts), when(run.from), when(run.to), ds(run.from)] : ['', '', '', ''];
+    values.forEach((value, index) => (first ? (value.textContent = texts[index]) : swap(value, texts[index])));
     const days = run ? run.to - run.from : 0;
     const late = run && run.starts > run.to ? ' 밀린 실행이라 DAG을 켜자마자 시작한다.' : '';
-    note.textContent = !run
+    const words = !run
       ? '이 그림의 날짜 안에서는 실행이 없다.'
       : days === 0
         ? `시작과 끝이 같아서, 이 구간으로 이벤트를 세면 0건이다.${late}`
         : days === 1
           ? `${date(run.from)} 하루를 센다.${late}`
           : `${date(run.from)}부터 ${date(run.to - 1)}까지 ${days}일을 한꺼번에 센다.${late}`;
-    if (speak) spoken.textContent = `실행 ${runs.length}개. ${note.textContent}`;
-    range.setAttribute('aria-valuetext', when(on + 10 / 24));
-    time.textContent = when(on + 10 / 24);
+    if (first) note.textContent = words;
+    else swap(note, words);
+    if (speak) spoken.textContent = `실행 ${runs.length}개. ${words}`;
   }
 
   const cronChoices = choicesFor('주기', CRONS.map(({ name }) => name), (index) => {
     setting.cron = CRONS[index].cron;
     draw();
   });
-  const wayChoices = choicesFor('스케줄을 적는 방법', ways, (index) => {
+  const wayChoices = choicesFor('적는 방법', ways, (index) => {
     way = index;
     setting.interval = index !== 1;
     draw();
@@ -123,11 +168,6 @@ export default function schedule(figure: HTMLElement) {
     setting.catchup = index === 0;
     draw();
   }, 1);
-  const { slider, time, range } = sliderFor('DAG을 켠 때', LAST - 1, 1, setting.on - 1);
-  range.addEventListener('input', () => {
-    setting.on = Number(range.value) + 1;
-    draw();
-  });
 
   const days = make('p', 'runs__days');
   days.setAttribute('aria-hidden', 'true');
@@ -139,16 +179,32 @@ export default function schedule(figure: HTMLElement) {
     item.append(make('i', look), ` ${name}`);
     key.append(item);
   }
-  const controls = make('div', 'lab__controls');
-  for (const { title, group } of [wayChoices, cronChoices, catchChoices]) {
-    const part = make('div');
-    part.append(title, group);
-    controls.append(part);
-  }
+  const controls = make('div', 'controls');
+  for (const { title, group } of [wayChoices, cronChoices, catchChoices]) controls.append(title, group);
+  const picture = make('div', 'lab__picture');
+  picture.append(days, rows);
   const chosen = make('div', 'lab__detail');
   chosen.append(detail, note);
   const result = make('div', 'lab__result');
-  result.append(days, rows, key, chosen);
-  figure.append(controls, slider, sample, result, spoken);
-  draw(false);
+  result.append(picture, key, chosen);
+  figure.append(controls, sample, result, spoken);
+  draw(false, true);
+  // The line stands at ten in the morning, so the track of the handle starts ten hours in.
+  const track = make('span', 'lab__track');
+  picture.append(track);
+  scrubFor({
+    name: 'DAG을 켠 때',
+    max: LAST - 1,
+    step: 1,
+    value: setting.on - 1,
+    frame: picture,
+    track,
+    anywhere: false,
+    move: (at) => `켠 때 ${when(Math.round(at) + 1 + 10 / 24)}`,
+    settle(value, begin) {
+      setting.on = value + 1;
+      if (!begin) draw();
+      return when(setting.on + 10 / 24);
+    },
+  });
 }

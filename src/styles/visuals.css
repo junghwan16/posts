@@ -4,9 +4,20 @@
  */
 
 .prose .visual {
-  margin: 2.6rem 0;
+  --tray: var(--surface-alt);
+  --raised: var(--background);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.1), 0 2px 8px rgb(0 0 0 / 0.06);
+  position: relative;
+  margin: 2.8rem 0;
   font-size: 0.9375rem;
   line-height: 1.65;
+}
+
+@media (prefers-color-scheme: dark) {
+  .prose .visual {
+    --raised: var(--line-strong);
+    --lift: 0 1px 3px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* No more specific than the rules below, yet enough to undo the prose styles whatever the load order. */
@@ -30,6 +41,7 @@
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Scenes: a list without JavaScript, one at a time with it. All share one cell, so the height never jumps. */
@@ -48,11 +60,13 @@
   margin: 0;
   visibility: hidden;
   opacity: 0;
+  transition: visibility 0s 0.18s;
 }
 
 .visual.is-live .scene.is-on {
   visibility: visible;
   opacity: 1;
+  transition: none;
 }
 
 .visual :is(.scene__title, .track__title) {
@@ -121,83 +135,165 @@
 
 .visual .visual__bar {
   display: flex;
-  margin: 0.35rem 0 0 -0.75rem;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0.9rem 0 0 -0.6rem;
 }
 
-.visual :is(.visual__dot, .visual__turn) {
-  flex: 0 1 2.25rem;
+.visual .visual__dot {
+  flex: 0 1 4rem;
   min-width: 0;
 }
 
-.visual .visual__dot[aria-current='step'] {
-  color: var(--ink);
-  font-weight: 700;
+/* A thin bar in a button tall enough for a finger */
+.visual .visual__track {
+  display: block;
+  overflow: hidden;
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: var(--line);
+  transition: height 0.18s ease;
+}
+
+.visual .visual__dot:is(:hover, :focus-visible) .visual__track {
+  height: 0.5rem;
+}
+
+.visual .visual__fill {
+  display: block;
+  height: 100%;
+  border-radius: 1rem;
+  background: var(--ink);
+}
+
+.visual .visual__turn {
+  flex: none;
+  width: 2.5rem;
+  transition: color 0.18s ease, translate 0.18s ease;
 }
 
 .visual .visual__turn[aria-disabled='true'] {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 
 .visual .visual__play {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
   margin-left: auto;
-  padding-left: 0.75rem;
-}
-
-/* Time bar */
-
-.visual .slider {
-  display: block;
-  margin-bottom: 0.35rem;
-}
-
-.visual .slider__time {
+  padding: 0 0.95rem 0 0.75rem;
+  border-radius: 1.375rem;
+  background: var(--tray);
   color: var(--ink);
+  transition: scale 0.18s ease;
+}
+
+.visual .visual__play svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
+.visual.has-play .visual__title {
+  padding-right: 7rem;
+}
+
+.visual.has-play > .visual__play {
+  position: absolute;
+  top: -0.6rem;
+  right: 0;
+}
+
+/* The handle on a picture: words to take hold of, and a line down through the picture. */
+
+.visual .scrubbed {
+  position: relative;
+  padding-top: 2.9rem;
+}
+
+.visual .scrub {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.visual .scrub__range {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2.2rem;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.visual .scrub__grip {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.visual .scrub--top .scrub__grip {
+  bottom: auto;
+  height: 4.5rem;
+}
+
+.visual .is-held .scrub__grip {
+  cursor: grabbing;
+}
+
+.visual .scrub__line {
+  position: absolute;
+  top: 1.9rem;
+  bottom: 0;
+  left: -0.0625rem;
+  width: 0.125rem;
+  border-radius: 1rem;
+  background: var(--ink);
+}
+
+.visual .scrub__pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+}
+
+.visual .scrub__words {
+  display: block;
+  padding: 0 0.75rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  color: var(--background);
+  font-size: 0.8125rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1.9rem;
+  transition: scale 0.18s ease, box-shadow 0.18s ease;
 }
 
-/* Reaches past the tracks by half a thumb on each side, so the thumb stands right above the cut. */
-.visual .slider input {
-  display: block;
-  width: calc(100% + 1.125rem);
-  height: 2.75rem;
-  margin: 0 -0.5625rem;
-  background: transparent;
-  cursor: grab;
-  touch-action: pan-y;
-  -webkit-appearance: none;
-  appearance: none;
+.visual .scrub__grip:hover ~ .scrub__pill .scrub__words {
+  scale: 1.04;
 }
 
-.visual .slider input::-webkit-slider-runnable-track {
-  height: 0.1875rem;
-  border-radius: 1rem;
-  background: var(--line);
+.visual .is-held .scrub__pill .scrub__words {
+  scale: 1.1;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
 }
 
-.visual .slider input::-moz-range-track {
-  height: 0.1875rem;
-  border-radius: 1rem;
-  background: var(--line);
+.visual .scrub__range:focus-visible ~ .scrub__pill .scrub__words {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
-.visual .slider input::-webkit-slider-thumb {
-  width: 1.125rem;
-  height: 1.125rem;
-  margin-top: -0.46875rem;
-  border: 0;
-  border-radius: 50%;
-  background: var(--secondary);
-  -webkit-appearance: none;
-}
-
-.visual .slider input::-moz-range-thumb {
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 0;
-  border-radius: 50%;
-  background: var(--secondary);
+.visual .tracks {
+  margin-top: 0.4rem;
 }
 
 .visual .track + .track {
@@ -239,7 +335,22 @@
   width: 0;
 }
 
+.visual.is-live .mark {
+  color: var(--secondary);
+  transition: color 0.2s ease;
+}
+
+.visual.is-live .mark.is-passed {
+  color: var(--ink);
+}
+
+.visual.is-live .mark:not(.is-passed)::before {
+  scale: 0.7;
+  opacity: 0.45;
+}
+
 .visual .mark::before {
+  transition: scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.2s ease;
   content: '';
   position: absolute;
   top: 0;
@@ -514,62 +625,103 @@
   display: none;
 }
 
+.visual .control__name {
+  color: var(--secondary);
+}
+
+/* One tray, one marker that slides under the choice that is on */
 .visual .choices {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   flex-wrap: wrap;
-  column-gap: 1.3rem;
-  margin-bottom: 0.6rem;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border-radius: 0.8rem;
+  background: var(--tray);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.visual .choices + .states {
+  margin-top: 1.1rem;
+}
+
+.visual .choices__marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 0.6rem;
+  background: var(--raised);
+  box-shadow: var(--lift);
+  transform: translate(var(--x), var(--y));
 }
 
 .visual .choice {
-  display: flex;
-  gap: 0.45rem;
-  align-items: center;
-  text-align: left;
-}
-
-.visual .choice::before {
-  content: '';
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border: 1.5px solid var(--secondary);
-  border-radius: 50%;
+  position: relative;
+  height: 2.375rem;
+  padding: 0 0.8rem;
+  border-radius: 0.6rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transition: color 0.2s ease;
 }
 
 .visual .choice[aria-pressed='true'] {
   color: var(--ink);
+  font-weight: 600;
 }
 
-.visual .choice[aria-pressed='true']::before {
-  border-color: var(--ink);
-  background: var(--ink);
+.visual .choice span {
+  display: block;
+  transition: scale 0.18s ease;
 }
 
-.visual .clock {
-  position: relative;
+.visual .choice:active span {
+  scale: 0.95;
 }
 
-.visual .clock .slider {
+.visual .choice code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+/* Settings, one to a line */
+.visual .controls {
   display: grid;
-  grid-template-columns: var(--columns);
-  column-gap: 0.75rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.55rem 1.1rem;
+  align-items: center;
+  margin-bottom: 1.1rem;
 }
 
-.visual .clock .slider__name {
-  grid-row: 1;
-  grid-column: 1 / span 3;
+.visual .controls .choices {
+  justify-self: start;
 }
 
-.visual .clock .slider input {
-  grid-row: 2;
-  grid-column: 2;
+@media (max-width: 40rem) {
+  .visual .controls {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.3rem;
+  }
+
+  .visual .controls .choices {
+    margin-bottom: 0.5rem;
+  }
+
+  .visual .choice {
+    padding: 0 0.65rem;
+  }
 }
 
-.visual .clock .visual__play {
+.visual .ripple {
   position: absolute;
-  top: -0.6rem;
-  right: 0;
+  inset: -2px;
+  border-radius: 50%;
+  background: var(--green);
+  pointer-events: none;
 }
 
 .visual .runs__key {
@@ -603,14 +755,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.6rem 0;
+  margin: 1rem 0;
 }
 
 .visual .visual__act {
-  padding: 0 0.9rem;
+  padding: 0 1.05rem;
   border-radius: 1.375rem;
-  background: var(--surface-alt);
+  background: var(--tray);
   color: var(--ink);
+  transition: scale 0.18s ease, opacity 0.2s ease;
+}
+
+.visual .visual__act--main {
+  background: var(--ink);
+  color: var(--background);
+  font-weight: 600;
+}
+
+.visual :is(.visual__act, .visual__play):not([aria-disabled='true']):active {
+  scale: 0.96;
 }
 
 .visual [aria-disabled='true'] {
@@ -625,7 +788,7 @@
 }
 
 .visual.is-live .answer + .answer {
-  margin-top: 0;
+  margin-top: 0.45rem;
 }
 
 .visual .answer__label {
@@ -633,19 +796,68 @@
   font-weight: 600;
 }
 
+.visual.is-live .answer {
+  border-radius: 0.8rem;
+  background: var(--tray);
+  transition: background 0.25s ease, opacity 0.25s ease;
+}
+
 .visual .answer__pick {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   height: auto;
-  min-height: 2.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.8rem;
   color: var(--ink);
+  text-align: left;
 }
 
-.visual.is-live .answer__why {
-  display: none;
+.visual .answer__words {
+  transition: translate 0.2s ease;
 }
 
-.visual.is-live .answer.is-picked .answer__why {
-  display: block;
-  margin: 0 0 0.6rem 0.95rem;
+.visual .answer__mark {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+
+.visual .answer[data-right='true'] .answer__mark {
+  stroke: var(--green);
+}
+
+.visual .answer.is-picked .answer__mark {
+  visibility: visible;
+}
+
+.visual .answer.is-picked[data-right='true'] {
+  background: color-mix(in srgb, var(--green) 14%, var(--background));
+}
+
+.visual.is-solved .answer[data-right='false'] {
+  opacity: 0.6;
+}
+
+.visual .answer__fold {
+  overflow: hidden;
+}
+
+.visual .answer__fold .answer__why {
+  padding: 0 1rem 0.8rem;
+}
+
+/* Closed answers stay out of reach of the keyboard and of screen readers. */
+.visual.is-live .answer:not(.is-picked) .answer__fold {
+  visibility: hidden;
 }
 
 .visual .answer[data-right='true'] .stamp {
@@ -656,7 +868,7 @@
   color: var(--red);
 }
 
-/* A line to point at */
+/* A line to drag along */
 
 .visual .chart {
   margin-top: 0.4rem;
@@ -664,14 +876,12 @@
 
 .visual .chart__plot {
   position: relative;
-  height: 11rem;
-  border-radius: 0.25rem;
-  touch-action: pan-y;
-  cursor: crosshair;
+  height: 12rem;
 }
 
 .visual .chart__plot svg {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -679,18 +889,27 @@
 
 .visual .chart__line {
   fill: none;
-  stroke: var(--secondary);
+  stroke: var(--line-strong);
   stroke-width: 2.5;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
 .visual .chart__line--other {
-  stroke: var(--line-strong);
+  stroke-dasharray: 5 5;
+}
+
+.visual:not(.is-live) .chart__line,
+.visual .chart__past .chart__line {
+  stroke: var(--ink);
 }
 
 .visual .chart__area {
-  fill: var(--surface-alt);
+  fill: var(--surface);
+}
+
+.visual .chart__past .chart__area {
+  fill: var(--line);
 }
 
 .visual :is(.chart__top, .chart__zero) {
@@ -711,18 +930,20 @@
 
 .visual .chart__cut {
   position: absolute;
-  top: 0;
+  top: -1.1rem;
   bottom: 0;
-  width: 1px;
-  background: var(--secondary);
+  width: 0.125rem;
+  margin-left: -0.0625rem;
+  border-radius: 1rem;
+  background: var(--ink);
 }
 
 .visual .chart__dot {
   position: absolute;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin: -0.375rem 0 0 -0.375rem;
-  border: 2px solid var(--background);
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: -0.45rem 0 0 -0.45rem;
+  border: 3px solid var(--background);
   border-radius: 50%;
   background: var(--ink);
 }
@@ -730,7 +951,7 @@
 .visual .chart__ends {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.35rem;
+  margin-top: 0.5rem;
   color: var(--secondary);
   font-size: 0.8125rem;
 }
@@ -745,14 +966,13 @@
 .visual .chart__swatch {
   display: inline-block;
   width: 1.1rem;
-  height: 0.25rem;
-  border-radius: 1rem;
-  background: var(--secondary);
+  height: 0;
+  border-top: 2.5px solid var(--ink);
   vertical-align: middle;
 }
 
 .visual .chart__swatch--other {
-  background: var(--line-strong);
+  border-top-style: dashed;
 }
 
 /* Tasks and the lines between them */
@@ -781,14 +1001,21 @@
 .visual .flow__lines path {
   fill: none;
   stroke: var(--line-strong);
-  stroke-width: 1.5;
+  stroke-width: 2;
+}
+
+.visual .flow__lines .flow__done {
+  stroke: var(--green);
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
 
 .visual.is-live .flow {
   display: flex;
-  gap: 3.25rem;
+  gap: 2.5rem;
   align-items: center;
-  margin: 0.2rem 0 0.9rem;
+  justify-content: space-between;
+  margin: 0.4rem 0 0;
 }
 
 .visual.is-live .flow__level {
@@ -797,42 +1024,39 @@
 
 .visual.is-live .flow__level ul {
   display: grid;
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .visual .task__box {
   position: relative;
   width: 100%;
   height: auto;
-  min-height: 2.75rem;
-  padding: 0.4rem 0.8rem 0.45rem;
-  border-radius: 0.5rem;
-  background: var(--surface-alt);
-  line-height: 1.45;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--tray);
+  line-height: 1.4;
   text-align: left;
+  transition: background 0.25s ease;
 }
 
 .visual .task__in {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: 1.125rem minmax(0, 1fr) auto;
   column-gap: 0.6rem;
+  align-items: center;
 }
 
 .visual .task__in code {
-  grid-column: 1 / span 2;
+  display: block;
   padding: 0;
   background: none;
   color: var(--ink);
 }
 
-.visual .task__state::before {
-  content: '';
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-right: 0.4rem;
-  border: 1.5px solid var(--secondary);
-  border-radius: 50%;
+.visual .task__state {
+  display: block;
+  font-size: 0.875rem;
 }
 
 .visual :is(.task__state, .task__count) {
@@ -840,27 +1064,73 @@
 }
 
 .visual .task__count {
+  min-width: 1.6rem;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.visual .task__box:is([data-look='done'], [data-look='work']) .task__state::before {
-  border-color: var(--green);
+.visual .task__icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  overflow: visible;
+  color: var(--secondary);
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.visual .task__box[data-look='done'] .task__state::before {
-  background: var(--green);
+.visual .task__icon circle {
+  opacity: 0.45;
 }
 
-.visual .task__box[data-look='lost'] .task__state {
+.visual .task__box[data-look='work'] {
+  background: color-mix(in srgb, var(--green) 9%, var(--tray));
+}
+
+.visual .task__box:is([data-look='work'], [data-look='done']) .task__icon {
+  color: var(--green);
+}
+
+.visual .task__box[data-look='done'] .task__icon circle,
+.visual .task__box[data-look='lost'] .task__icon circle {
+  fill: currentColor;
+  opacity: 1;
+}
+
+.visual .task__box:is([data-look='done'], [data-look='lost']) .task__icon path {
+  stroke: var(--background);
+  stroke-width: 1.9;
+}
+
+.visual .task__box:is([data-look='lost'], [data-look='plan']) :is(.task__state, .task__icon) {
   color: var(--red);
 }
 
-.visual .task__box[data-look='lost'] .task__state::before {
-  border-color: var(--red);
-  background: var(--red);
+.visual .task__box[data-look='lost'] {
+  background: color-mix(in srgb, var(--red) 12%, var(--background));
 }
 
-.visual .task__box[aria-disabled='true'] {
+.visual .task__box[data-look='held'] {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .visual .task__box[data-look='work'] .task__icon path {
+    animation: visual-turn 0.8s linear infinite;
+    transform-origin: 8px 8px;
+  }
+}
+
+@keyframes visual-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.visual .task__box[aria-disabled='true']:not([data-look='held']) {
   opacity: 1;
 }
 
@@ -871,19 +1141,33 @@
 /* Room for the longest word, so a box keeps its size while it runs. */
 @media (min-width: 40.01rem) {
   .visual .task__box {
-    min-width: 9.75rem;
+    min-width: 11.5rem;
   }
 }
 
 @media (max-width: 40rem) {
   .visual.is-live .flow {
     display: grid;
-    gap: 1.9rem;
+    gap: 2.1rem;
+    justify-content: stretch;
   }
 
   .visual.is-live .flow__level ul {
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
+    gap: 0.6rem;
+  }
+
+  .visual .task__box {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .visual .task__in {
+    column-gap: 0.45rem;
+  }
+
+  .visual .task__count {
+    min-width: 0;
   }
 }
 
@@ -893,20 +1177,11 @@
   display: none;
 }
 
-.visual .lab__controls {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.visual .lab__controls .choices {
-  margin-bottom: 0.3rem;
-}
-
 .visual .lab__code {
   overflow-x: auto;
-  margin: 0.4rem 0 1rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.5rem;
+  margin: 0 0 1.4rem;
+  padding: 0.75rem 0;
+  border-radius: 0.8rem;
   background: var(--code-bg);
   color: var(--code-ink);
   font-size: 0.8125rem;
@@ -914,21 +1189,66 @@
 }
 
 .visual .lab__code code {
-  padding: 0;
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 0.95rem;
+  border-radius: 0;
   background: none;
   color: inherit;
   font-size: inherit;
 }
 
-/* As tall as the usual number of runs, so the page mostly stays put. */
-.visual .lab__result {
-  min-height: 30rem;
+/* A line that has just changed lights up and fades. */
+@media (prefers-reduced-motion: no-preference) {
+  .visual .lab__code .is-new {
+    animation: visual-new 1.3s ease-out;
+  }
 }
 
+@keyframes visual-new {
+  0%,
+  25% {
+    background: rgb(255 255 255 / 0.17);
+  }
+}
+
+/* As tall as the usual number of runs, so the page mostly stays put. */
+.visual .lab__result {
+  min-height: 34rem;
+}
+
+.visual .lab__track {
+  position: absolute;
+  bottom: 0;
+  left: 3.4722%;
+  width: 91.6667%;
+  height: 0;
+}
+
+.visual .lab__runs {
+  position: relative;
+  margin-top: 0.35rem;
+}
+
+/* The rows can be pressed, so they stand above the line but let it show. */
 .visual .lab__run {
   display: block;
+  overflow: visible;
   width: 100%;
-  height: 1.625rem;
+  height: 1.75rem;
+}
+
+.visual .lab__run .runs__line i {
+  transition: background 0.2s ease;
+}
+
+.visual .lab__run .runs__span {
+  transition: background 0.2s ease, opacity 0.25s ease;
+}
+
+.visual .lab__run:hover .runs__line i {
+  background: var(--line-strong);
 }
 
 .visual .lab__run[aria-pressed='true'] .runs__line i {
@@ -944,69 +1264,99 @@
 }
 
 .visual .report {
-  margin-top: 0.9rem;
-  row-gap: 0.55rem;
+  position: relative;
+  row-gap: 0.75rem;
+  align-items: center;
+  margin: 1.4rem 0 1rem;
+}
+
+.visual .report > p {
+  position: relative;
 }
 
 .visual .report .bars__line {
-  margin-bottom: 0.4rem;
+  height: 1.875rem;
+  margin: 0;
 }
 
-.visual .report .cut {
-  top: -0.25rem;
+.visual .report__aim {
+  position: absolute;
+  right: -0.6rem;
+  left: -0.6rem;
+  border-radius: 0.8rem;
+  background: var(--tray);
 }
 
-.visual .report .bars__bar i {
+.visual .report__block {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  height: 100%;
+  padding-left: 0.6rem;
+  border-right: 2px solid var(--background);
+  border-radius: 0.5rem;
   background: var(--secondary);
+  color: var(--background);
+  font-size: 0.8125rem;
+  line-height: 1.875rem;
+  transition: background 0.25s ease;
 }
 
-.visual .report .is-wrong .bars__bar i {
+.visual .is-wrong .report__block:not(.is-first) {
   background: var(--red);
 }
 
-.visual .report .is-later {
-  opacity: 0.45;
+/* What the ads really were */
+.visual .report__real {
+  position: absolute;
+  z-index: 1;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  width: 0;
+  margin-left: -1px;
+  border-left: 2px dashed var(--ink);
 }
 
 .visual .report .value--lost {
   color: var(--red);
 }
 
+.visual .report__total {
+  margin-right: 0.4rem;
+}
+
+.visual .report__word {
+  display: inline-block;
+}
+
+.visual .report .is-later {
+  opacity: 0.45;
+}
+
 .visual .runs__key .report__key {
-  width: 1.4rem;
-  height: 0.5rem;
-  border-radius: 1rem;
+  width: 1.1rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
   background: var(--secondary);
 }
 
-.visual .runs__key .report__real {
-  width: 0.125rem;
+.visual .runs__key .report__line {
+  width: 0;
   height: 0.9rem;
   margin-right: 0.45rem;
-  background: var(--ink);
+  border-left: 2px dashed var(--ink);
   vertical-align: -0.15rem;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .visual .report .bars__bar {
-    transition: width 0.3s ease;
-  }
-}
-
 @media (hover: hover) {
-  .visual button:not([aria-disabled='true']):hover {
+  .visual button:not([aria-disabled='true'], .visual__act--main):hover {
     color: var(--ink);
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .visual.is-live .scene.is-on {
-    transition: opacity 0.25s ease;
-  }
-}
-
 @media (forced-colors: active) {
-  .visual :is(.bar, .mark::before, .cut, .bars__bar i, .runs__span, .runs__start) {
+  .visual :is(.bar, .mark::before, .cut, .bars__bar i, .runs__span, .runs__start, .report__block, .scrub__line, .choices__marker) {
     background: CanvasText;
   }
 }
@@ -1025,7 +1375,7 @@
     display: block;
   }
 
-  .visual :is(.visual__bar, .slider, .choices, .slider__name, .clock, .cut) {
+  .visual :is(.visual__bar, .visual__play, .choices, .controls, .scrub, .cut, .chart__cut) {
     display: none;
   }
 }
