@@ -550,6 +550,22 @@
   position: relative;
 }
 
+.visual .clock .slider {
+  display: grid;
+  grid-template-columns: var(--columns);
+  column-gap: 0.75rem;
+}
+
+.visual .clock .slider__name {
+  grid-row: 1;
+  grid-column: 1 / span 3;
+}
+
+.visual .clock .slider input {
+  grid-row: 2;
+  grid-column: 2;
+}
+
 .visual .clock .visual__play {
   position: absolute;
   top: -0.6rem;
@@ -579,6 +595,395 @@
   width: 0.5rem;
   height: 0.5rem;
   border: 0;
+}
+
+/* Buttons that do something, apart from the ones that choose */
+
+.visual .visual__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.visual .visual__act {
+  padding: 0 0.9rem;
+  border-radius: 1.375rem;
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.visual [aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A question before the text tells */
+
+.visual .answer + .answer {
+  margin-top: 0.7rem;
+}
+
+.visual.is-live .answer + .answer {
+  margin-top: 0;
+}
+
+.visual .answer__label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.visual .answer__pick {
+  height: auto;
+  min-height: 2.75rem;
+  color: var(--ink);
+}
+
+.visual.is-live .answer__why {
+  display: none;
+}
+
+.visual.is-live .answer.is-picked .answer__why {
+  display: block;
+  margin: 0 0 0.6rem 0.95rem;
+}
+
+.visual .answer[data-right='true'] .stamp {
+  color: var(--green);
+}
+
+.visual .answer[data-right='false'] .stamp {
+  color: var(--red);
+}
+
+/* A line to point at */
+
+.visual .chart {
+  margin-top: 0.4rem;
+}
+
+.visual .chart__plot {
+  position: relative;
+  height: 11rem;
+  border-radius: 0.25rem;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.visual .chart__plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.visual .chart__line {
+  fill: none;
+  stroke: var(--secondary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.visual .chart__line--other {
+  stroke: var(--line-strong);
+}
+
+.visual .chart__area {
+  fill: var(--surface-alt);
+}
+
+.visual :is(.chart__top, .chart__zero) {
+  position: absolute;
+  right: 0;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+
+.visual .chart__top {
+  top: 0;
+}
+
+.visual .chart__zero {
+  bottom: 0.3rem;
+}
+
+.visual .chart__cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--secondary);
+}
+
+.visual .chart__dot {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: -0.375rem 0 0 -0.375rem;
+  border: 2px solid var(--background);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.visual .chart__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+.visual .chart__names {
+  display: flex;
+  gap: 1.1rem;
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+
+.visual .chart__swatch {
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: var(--secondary);
+  vertical-align: middle;
+}
+
+.visual .chart__swatch--other {
+  background: var(--line-strong);
+}
+
+/* Tasks and the lines between them */
+
+.visual .flow {
+  position: relative;
+}
+
+.visual .flow__level + .flow__level {
+  margin-top: 0.3rem;
+}
+
+.visual .task__next {
+  color: var(--secondary);
+}
+
+.visual .flow__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.visual .flow__lines path {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.visual.is-live .flow {
+  display: flex;
+  gap: 3.25rem;
+  align-items: center;
+  margin: 0.2rem 0 0.9rem;
+}
+
+.visual.is-live .flow__level {
+  margin: 0;
+}
+
+.visual.is-live .flow__level ul {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.visual .task__box {
+  position: relative;
+  width: 100%;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem 0.45rem;
+  border-radius: 0.5rem;
+  background: var(--surface-alt);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.visual .task__in {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 0.6rem;
+}
+
+.visual .task__in code {
+  grid-column: 1 / span 2;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.visual .task__state::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border: 1.5px solid var(--secondary);
+  border-radius: 50%;
+}
+
+.visual :is(.task__state, .task__count) {
+  white-space: nowrap;
+}
+
+.visual .task__count {
+  text-align: right;
+}
+
+.visual .task__box:is([data-look='done'], [data-look='work']) .task__state::before {
+  border-color: var(--green);
+}
+
+.visual .task__box[data-look='done'] .task__state::before {
+  background: var(--green);
+}
+
+.visual .task__box[data-look='lost'] .task__state {
+  color: var(--red);
+}
+
+.visual .task__box[data-look='lost'] .task__state::before {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.visual .task__box[aria-disabled='true'] {
+  opacity: 1;
+}
+
+.visual .flow__said {
+  min-height: 3.3em;
+}
+
+@media (max-width: 40rem) {
+  .visual.is-live .flow {
+    display: grid;
+    gap: 1.9rem;
+  }
+
+  .visual.is-live .flow__level ul {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+
+/* Widgets */
+
+.visual.is-live .widget__still {
+  display: none;
+}
+
+.visual .lab__controls {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.visual .lab__controls .choices {
+  margin-bottom: 0.3rem;
+}
+
+.visual .lab__code {
+  overflow-x: auto;
+  margin: 0.4rem 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.5rem;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.visual .lab__code code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* As tall as the usual number of runs, so the page mostly stays put. */
+.visual .lab__result {
+  min-height: 30rem;
+}
+
+.visual .lab__run {
+  display: block;
+  width: 100%;
+  height: 1.625rem;
+}
+
+.visual .lab__run[aria-pressed='true'] .runs__line i {
+  background: var(--line-strong);
+}
+
+.visual .lab__run[aria-pressed='true'] .runs__span {
+  background: var(--ink);
+}
+
+.visual .lab__detail .values {
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+}
+
+.visual .report {
+  margin-top: 0.9rem;
+  row-gap: 0.55rem;
+}
+
+.visual .report .bars__line {
+  margin-bottom: 0.4rem;
+}
+
+.visual .report .cut {
+  top: -0.25rem;
+}
+
+.visual .report .bars__bar i {
+  background: var(--secondary);
+}
+
+.visual .report .is-wrong .bars__bar i {
+  background: var(--red);
+}
+
+.visual .report .is-later {
+  opacity: 0.45;
+}
+
+.visual .report .value--lost {
+  color: var(--red);
+}
+
+.visual .runs__key .report__key {
+  width: 1.4rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--secondary);
+}
+
+.visual .runs__key .report__real {
+  width: 0.125rem;
+  height: 0.9rem;
+  margin-right: 0.45rem;
+  background: var(--ink);
+  vertical-align: -0.15rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .visual .report .bars__bar {
+    transition: width 0.3s ease;
+  }
 }
 
 @media (hover: hover) {
