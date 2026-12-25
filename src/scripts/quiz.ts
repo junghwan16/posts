@@ -1,5 +1,5 @@
 import { button, draw, make, status } from './controls';
-import { MOVE, REST, glide, play } from './motion';
+import { MOVE, eased, evenly, glide, play } from './motion';
 
 const MARKS = { true: 'M3.2 8.6 6.6 12l6.4-7.6', false: 'M4 4l8 8M12 4l-8 8' };
 
@@ -22,7 +22,7 @@ export function quiz(figure: HTMLElement) {
     why.replaceWith(fold);
     fold.append(why);
     label.replaceWith(pick);
-    const height = glide(0, (value) => (fold.style.height = `${Math.max(value, 0)}px`), REST);
+    const height = glide(0, (value) => (fold.style.height = `${Math.max(value, 0)}px`));
     return { answer, pick, why, fold, line, height, right };
   });
   for (const { answer, pick, why, fold, line, height, right } of answers) {
@@ -32,14 +32,11 @@ export function quiz(figure: HTMLElement) {
       answer.classList.add('is-picked');
       pick.setAttribute('aria-pressed', 'true');
       // Once it is open, let it follow the width of the page.
-      height.to(why.offsetHeight, REST, { done: () => (fold.style.height = 'auto') });
-      play(line, { draw: [0, 1] }, { type: 'keyframes', duration: 0.28, ease: 'easeOut' });
-      if (right) {
-        figure.classList.add('is-solved');
-        play(pick, { scale: [0.985, 1] }, { ...MOVE, bounce: 0.45 });
-      } else {
-        play(pick, { x: [0, -6, 5, -3, 1, 0] }, { type: 'keyframes', duration: 0.36, ease: 'easeOut' });
-      }
+      height.to(why.offsetHeight, MOVE, { done: () => (fold.style.height = 'auto') });
+      play(line, { draw: [0, 1] }, eased(0.24));
+      // The mark and the color say that it is right. Only a wrong answer moves.
+      if (right) figure.classList.add('is-solved');
+      else play(pick, { x: [0, -5, 4, -2, 0] }, evenly(0.28));
     });
   }
   figure.append(spoken);

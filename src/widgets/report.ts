@@ -1,6 +1,6 @@
 // The report of the Airflow post, to break and to mend by running Saturday's run again.
 import { button, choicesFor, make, onResize, status } from '../scripts/controls';
-import { COUNT, MOVE, REST, glide, play, still, swap, type Glide } from '../scripts/motion';
+import { COUNT, THROW, eased, glide, play, still, swap, together, type Glide } from '../scripts/motion';
 
 const DAYS = [
   { name: '토요일', seen: 1200 },
@@ -22,7 +22,7 @@ export function rerun(report: Report, today: number, byInterval: boolean, replac
 const sum = (rows: number[]) => rows.reduce((total, row) => total + row, 0);
 
 
-type Block = { node: HTMLElement; size: number; left: Glide; width: Glide };
+type Block = { node: HTMLElement; size: number; left: Glide; drawn: number };
 
 export default function reportWidget(figure: HTMLElement) {
   let today = 2;
@@ -36,7 +36,11 @@ export default function reportWidget(figure: HTMLElement) {
   // Stands behind the day that the next press will count.
   const aim = make('span', 'report__aim');
   table.append(aim);
-  const [top, height] = [glide(0, (value) => (aim.style.top = `${value}px`)), glide(0, (value) => (aim.style.height = `${Math.max(value, 0)}px`))];
+  let tall = 0;
+  const [top, height] = [
+    glide(0, (value) => (aim.style.transform = `translateY(${value}px)`)),
+    glide(0, (value) => Math.abs(value - tall) > 0.1 && (aim.style.height = `${Math.max((tall = value), 0)}px`)),
+  ];
   const lines = DAYS.map(({ name }) => {
     const label = make('p', 'bars__label', name);
     const line = make('p', 'bars__line');
@@ -52,42 +56,47 @@ export default function reportWidget(figure: HTMLElement) {
   });
   // Everything is drawn against one length, so the three days can be compared.
   let most = MOST;
+  /** How wide a line is, in pixels */
+  let across = 0;
+  const place = together(() => {
+    lines.forEach(({ mark, blocks }, day) => {
+      mark.style.transform = `translateX(${(DAYS[day].seen / most) * across}px)`;
+      for (const block of blocks) {
+        block.node.style.transform = `translateX(${(block.left.get() / most) * across}px)`;
+        const width = (block.size / most) * across;
+        // Only when the scale changes. A block that flies in keeps its size.
+        if (Math.abs(width - block.drawn) > 0.1) block.node.style.width = `${(block.drawn = width)}px`;
+      }
+    });
+  });
   const scale = glide(MOST, (value) => {
     most = value;
     place();
-  }, REST);
-  function place() {
-    lines.forEach(({ mark, blocks }, day) => {
-      mark.style.left = `${(DAYS[day].seen / most) * 100}%`;
-      for (const { node, left, width } of blocks) {
-        node.style.left = `${(left.get() / most) * 100}%`;
-        node.style.width = `${(Math.max(width.get(), 0) / most) * 100}%`;
-      }
-    });
-  }
+  });
 
   function blockOf(day: number, from: number, size: number, arrives: boolean): Block {
     const node = make('span', 'report__block', size.toLocaleString('ko'));
     lines[day].line.append(node);
-    const block: Block = { node, size, left: glide(from, place), width: glide(size, place) };
+    const block: Block = { node, size, left: glide(from, place), drawn: 0 };
     // It flies in from the right and lands against the ones before it.
     if (arrives && !still.matches) {
       block.left.jump(from + most * 0.4);
-      block.left.to(from, { ...MOVE, visualDuration: 0.36, bounce: 0.24 });
-      play(node, { opacity: [0, 1] }, { type: 'keyframes', duration: 0.12, ease: 'easeOut' });
+      block.left.to(from, THROW);
+      play(node, { opacity: [0.35, 1] }, eased(0.12));
     }
     return block;
   }
   function drop({ node }: Block) {
     // Gone before the next one lands.
-    play(node, { opacity: [1, 0], y: [0, 10] }, { type: 'keyframes', duration: 0.16, ease: 'easeOut' }, { done: () => node.remove() });
+    play(node, { opacity: [1, 0] }, eased(0.14), { done: () => node.remove() });
   }
 
   const target = () => (byInterval ? 0 : today - 1);
+  /** Where each day stands in the table */
+  let spots: number[][] = [];
   function point(now = false) {
-    const { label, line } = lines[target()];
-    const goals = [Math.min(label.offsetTop, line.offsetTop) - 6, Math.max(label.offsetHeight, line.offsetHeight) + 12];
-    [top, height].forEach((side, index) => (now ? side.jump(goals[index]) : side.to(goals[index])));
+    const goals = spots[target()];
+    if (goals) [top, height].forEach((side, index) => (now ? side.jump(goals[index]) : side.to(goals[index])));
   }
 
   function draw(text: string, speak = true) {
@@ -161,5 +170,10 @@ export default function reportWidget(figure: HTMLElement) {
   }
   figure.append(controls, acts, table, key, said, spoken);
   begin(false);
-  onResize([table], () => point(true));
+  onResize([table], () => {
+    spots = lines.map(({ label, line }) => [Math.min(label.offsetTop, line.offsetTop) - 6, Math.max(label.offsetHeight, line.offsetHeight) + 12]);
+    across = lines[0].line.offsetWidth;
+    place();
+    point(true);
+  });
 }

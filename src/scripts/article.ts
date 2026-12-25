@@ -15,7 +15,10 @@ if (toc && rail) {
   });
   let activeSection: (typeof sections)[number] | undefined;
   let frame = 0;
+  /** A phone shows the contents only while they are open, so there is nothing to keep up with while it scrolls. */
+  const wide = window.matchMedia('(min-width: 68rem)');
 
+  toc.addEventListener('toggle', scheduleUpdate);
   toc.addEventListener('click', (event) => {
     if (
       event instanceof MouseEvent &&
@@ -84,7 +87,7 @@ if (toc && rail) {
   }
 
   function scheduleUpdate() {
-    if (!frame) frame = window.requestAnimationFrame(updateCurrentSection);
+    if (!frame && (wide.matches || toc!.open)) frame = window.requestAnimationFrame(updateCurrentSection);
   }
 
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
@@ -101,21 +104,13 @@ if (toc && rail) {
   scheduleUpdate();
 }
 
-const LANG_LABELS: Record<string, string> = { plaintext: 'text', mmd: 'mermaid' };
 const clipboard = navigator.clipboard;
 
 if (clipboard) {
-  for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre')) {
-    const block = document.createElement('div');
-    block.className = 'code-block';
-
-    const toolbar = document.createElement('div');
-    toolbar.className = 'code-block__toolbar';
-
-    const lang = document.createElement('span');
-    lang.className = 'code-block__lang';
+  // The bar is on the page already (src/markdown/code.mjs). Without a clipboard there is nothing to press.
+  for (const toolbar of document.querySelectorAll<HTMLElement>('.code-block__toolbar')) {
+    const pre = toolbar.nextElementSibling as HTMLPreElement;
     const rawLang = pre.dataset.language ?? '';
-    lang.textContent = LANG_LABELS[rawLang] ?? (rawLang || 'text');
 
     const actions = document.createElement('div');
     actions.className = 'code-block__actions';
@@ -161,9 +156,7 @@ if (clipboard) {
       }
     });
 
-    pre.before(block);
     actions.append(status, button);
-    toolbar.append(lang, actions);
-    block.append(toolbar, pre);
+    toolbar.append(actions);
   }
 }

@@ -44,11 +44,11 @@ export function chart(figure: HTMLElement) {
     line: false,
     move(at) {
       const left = (at / (last - first)) * 100;
-      cut.style.left = `${left}%`;
+      // Both are as large as the plot, so a share of themselves is a share of the plot.
+      cut.style.transform = `translateX(${left}%)`;
       past.style.clipPath = `inset(-10px ${100 - left}% -10px -10px)`;
       dots.forEach((dot, index) => {
-        dot.style.left = `${left}%`;
-        dot.style.top = `${100 - (heightAt(series[index].points, first + at) / Number(top)) * 100}%`;
+        dot.style.transform = `translate(${left}%, ${100 - (heightAt(series[index].points, first + at) / Number(top)) * 100}%)`;
       });
       return wordsAt(near(first + at));
     },

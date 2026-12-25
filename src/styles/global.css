@@ -31,7 +31,7 @@
   /* Two speeds for everything that moves (AGENTS.md). Quick answers the finger, move is for what travels. */
   --quick: 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The same spring as MOVE in src/scripts/motion.ts */
-  --move: 0.575s linear(0, 0.125, 0.361, 0.589, 0.765, 0.882, 0.953, 0.99, 1.006, 1.011, 1.01, 1.008, 1.005, 1.003, 1.002, 1.001, 1);
+  --move: 0.45s linear(0, 0.097, 0.282, 0.466, 0.619, 0.736, 0.821, 0.881, 0.921, 0.949, 0.967, 0.979, 0.986, 0.991, 0.995, 1);
 
   /* Dots of snow, in the air and on the ground */
   --snow: #85878d;
@@ -84,7 +84,8 @@
   box-sizing: border-box;
 }
 
-/* Between pages: the title travels from the list to the top of the post, the rest changes over. */
+/* Between pages: the title that was pressed travels from the list to the top of the post, the rest changes over.
+   Only that one title has a name (src/components/Travel.astro). Every name is one more picture for the phone to take. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -96,18 +97,15 @@
 }
 
 ::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.18s;
+::view-transition-new(root),
+::view-transition-old(post-title),
+::view-transition-new(post-title) {
+  animation-duration: 0.16s;
 }
 
-::view-transition-group(*.post-title) {
-  animation-duration: 0.36s;
+::view-transition-group(post-title) {
+  animation-duration: 0.28s;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-::view-transition-old(*.post-title),
-::view-transition-new(*.post-title) {
-  animation-duration: 0.18s;
 }
 
 /* One rule for readers who asked for less motion. Scripts ask `still` in src/scripts/motion.ts. */
@@ -303,8 +301,23 @@ a {
   text-decoration: none;
 }
 
-.post-list:not(.has-glow) .post-list__link:is(:hover, :focus-visible) {
+.post-list:not(.has-glow) .post-list__link:focus-visible {
   background: var(--surface);
+}
+
+/* Under a finger the row answers at once, before the page has started to change. */
+.post-list__link,
+.post-nav__link,
+.article-toc a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.post-list:not(.has-glow) .post-list__link:active {
+  background: var(--surface);
+}
+
+:is(.post-nav__link, .article-toc a, .site-header a):active {
+  opacity: 0.6;
 }
 
 .post-list__row {
@@ -322,7 +335,6 @@ a {
   letter-spacing: -0.02em;
   color: var(--ink);
   text-wrap: balance;
-  view-transition-class: post-title;
 }
 
 .post-list__date {
@@ -420,6 +432,7 @@ a {
 .article-title {
   /* No wider than its words, so it grows evenly out of the title in the list. */
   width: fit-content;
+  view-transition-name: post-title;
   margin: 0;
   font-size: clamp(1.8rem, 1.35rem + 1.6vw, 2.5rem);
   font-weight: 600;
@@ -427,7 +440,6 @@ a {
   letter-spacing: -0.02em;
   color: var(--ink);
   text-wrap: balance;
-  view-transition-class: post-title;
 }
 
 .article-meta {
@@ -477,7 +489,7 @@ a {
   overflow: clip;
   height: 0;
   opacity: 0.35;
-  transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--quick), content-visibility 0.32s allow-discrete;
+  transition: height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity var(--quick), content-visibility 0.24s allow-discrete;
 }
 
 .article-toc[open]::details-content {
@@ -620,8 +632,6 @@ a {
   font-family: var(--font-sans);
   font-size: clamp(1.125rem, 1.09rem + 0.15vw, 1.1875rem);
   line-height: 1.8;
-  text-rendering: optimizeLegibility;
-  font-kerning: normal;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -765,6 +775,8 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  /* As tall as with its button, which comes later */
+  min-height: 2.75rem;
   padding: 0.45rem 0.9rem;
   background: var(--code-head-bg);
 }
@@ -1081,8 +1093,9 @@ a {
     /* On a tall screen the ground still lies at the bottom. */
     display: flex;
     flex-direction: column;
+    /* The smaller of a phone's two heights, so the page is not laid out again while its bars slide away. */
     min-height: 100vh;
-    min-height: 100dvh;
+    min-height: 100svh;
   }
 
   .page-main {
@@ -1109,6 +1122,7 @@ a {
 
   .snow canvas {
     position: absolute;
+    top: 0;
     left: 0;
     transition: opacity 0.4s ease;
   }

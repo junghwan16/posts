@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import SiteHeader from '../components/SiteHeader.astro';
 import TocList from '../components/TocList.astro';
+import Travel from '../components/Travel.astro';
 import Visuals from '../components/Visuals.astro';
 import Base from '../layouts/Base.astro';
 import { formatDate, getReadingTime } from '../utils/readingTime';
@@ -47,7 +48,7 @@ const proseId = pageAnchor('article-prose');
       <SiteHeader />
       <header class="article-header">
         {hasToc && <a class="toc-skip" href={`#${tocTitleId}`}>목차로 이동</a>}
-        <h1 class="article-title" style={`view-transition-name: post-${post.id}`}>{post.data.title}</h1>
+        <h1 class="article-title">{post.data.title}</h1>
         <div class="article-meta">
           <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
           <span aria-hidden="true">·</span>
@@ -104,6 +105,7 @@ const proseId = pageAnchor('article-prose');
     }
   </div>
 
+  <Travel post={post.id} />
   <script>
     import '../scripts/article';
   </script>

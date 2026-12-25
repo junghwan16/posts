@@ -1,8 +1,9 @@
 // The parts that the pictures in posts are worked with. Styles in src/styles/visuals.css.
-import { HOLD, MOVE, REST, clamp, evenly, glide, seen, still } from './motion';
+import { HOLD, MOVE, THROW, clamp, evenly, glide, gone, seen, still, together } from './motion';
 
+/** Runs once at the start and whenever a size changes. The page has just been laid out then, so reading sizes costs nothing. */
 export function onResize(nodes: Element[], act: () => void) {
-  if (!('ResizeObserver' in window)) return;
+  if (!('ResizeObserver' in window)) return act();
   const watch = new ResizeObserver(act);
   for (const node of nodes) watch.observe(node);
 }
@@ -54,20 +55,27 @@ export function choicesFor(name: string, labels: (string | Node)[], pick: (index
     return choice;
   });
   const box = { left: 0, right: 0, top: 0, bottom: 0 };
+  let [wide, tall] = [0, 0];
+  const drawMarker = together(() => {
+    marker.style.transform = `translate(${box.left}px, ${box.top}px)`;
+    const [width, height] = [Math.max(box.right - box.left, 0), Math.max(box.bottom - box.top, 0)];
+    if (Math.abs(width - wide) > 0.1) marker.style.width = `${(wide = width)}px`;
+    if (Math.abs(height - tall) > 0.1) marker.style.height = `${(tall = height)}px`;
+  });
   const edge = (side: keyof typeof box) =>
     glide(0, (value) => {
       box[side] = value;
-      marker.style.transform = `translate(${box.left}px, ${box.top}px)`;
-      marker.style.width = `${Math.max(box.right - box.left, 0)}px`;
-      marker.style.height = `${Math.max(box.bottom - box.top, 0)}px`;
+      drawMarker();
     });
   const [left, right, top, bottom] = [edge('left'), edge('right'), edge('top'), edge('bottom')];
+  /** Where every choice stands in the group. Measured when sizes change, never while something moves. */
+  let spots: (typeof box)[] = [];
 
   function place(now = false) {
-    const on = buttons[current];
-    const goal = { left: on.offsetLeft, right: on.offsetLeft + on.offsetWidth, top: on.offsetTop, bottom: on.offsetTop + on.offsetHeight };
+    const goal = spots[current];
+    if (!goal) return;
     // The edge in front sets off faster than the one behind, so the marker stretches on its way.
-    const [front, behind] = [{ ...MOVE, visualDuration: 0.22 }, { ...MOVE, visualDuration: 0.36 }];
+    const [front, behind] = [{ ...MOVE, time: 0.2 }, { ...MOVE, time: 0.32 }];
     const pair = (first: typeof left, second: typeof left, start: number, end: number) => {
       if (now) {
         first.jump(start);
@@ -91,19 +99,18 @@ export function choicesFor(name: string, labels: (string | Node)[], pick: (index
   const turn = () => buttons.forEach((choice, at) => choice.setAttribute('aria-pressed', String(at === current)));
 
   // Dragging picks whatever is under the pointer.
-  let from: { x: number; y: number } | undefined;
+  let from: { x: number; y: number; left: number; top: number } | undefined;
   group.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    from = { x: event.clientX, y: event.clientY };
+    const { left, top } = group.getBoundingClientRect();
+    from = { x: event.clientX, y: event.clientY, left: left + group.clientLeft, top: top + group.clientTop };
     group.classList.add('is-held');
   });
   group.addEventListener('pointermove', (event) => {
     if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) < 6) return;
     if (event.pointerType === 'mouse' && event.buttons === 0) return void (from = undefined);
-    const under = buttons.findIndex((choice) => {
-      const box = choice.getBoundingClientRect();
-      return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top - 12 && event.clientY <= box.bottom + 12;
-    });
+    const [x, y] = [event.clientX - from.left, event.clientY - from.top];
+    const under = spots.findIndex((spot) => x >= spot.left && x <= spot.right && y >= spot.top - 12 && y <= spot.bottom + 12);
     if (under >= 0) choose(under);
   });
   const release = () => {
@@ -122,7 +129,10 @@ export function choicesFor(name: string, labels: (string | Node)[], pick: (index
 
   turn();
   group.append(marker, ...buttons);
-  onResize([group], () => place(true));
+  onResize([group], () => {
+    spots = buttons.map((node) => ({ left: node.offsetLeft, right: node.offsetLeft + node.offsetWidth, top: node.offsetTop, bottom: node.offsetTop + node.offsetHeight }));
+    place(true);
+  });
   return { title, group };
 }
 
@@ -165,21 +175,22 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
   let [left, wide, room, half] = [0, 0, 0, 0];
   let touched = false;
   let onStop: (() => void) | undefined;
+  /** It moves by itself, and the value goes along with it. */
+  let rolling = false;
+  let shownWords = '';
 
   const at = glide(value, (raw) => {
-    // On its own, the value follows the handle.
     if (onStop) set(clamp(Math.floor(raw / step) * step, 0, max));
+    else if (rolling) set(nearest(raw));
     paint(raw);
   });
+  const nearest = (raw: number) => clamp(Math.round(raw / step) * step, 0, max);
   function paint(raw: number) {
     const shown = clamp(raw, 0, max);
     const text = move(shown);
-    if (words.textContent !== text) {
-      words.textContent = text;
-      half = pill.offsetWidth / 2;
-    }
+    if (text !== shownWords) words.textContent = shownWords = text;
     const x = left + (raw / max) * wide;
-    rule.style.transform = `translateX(${x}px)`;
+    if (line) rule.style.transform = `translateX(${x}px)`;
     // The words stay inside the picture, apart from the little they give when pulled past an end.
     const give = ((raw - shown) / max) * wide;
     pill.style.transform = `translateX(${(room ? clamp(x, half, room - half) : x) + (room ? give : 0)}px) translateX(-50%)`;
@@ -196,53 +207,61 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
     range.setAttribute('aria-valuetext', settle(next, first));
   }
   function stop() {
+    rolling = false;
+    at.stop();
     if (!onStop) return;
     const ended = onStop;
     onStop = undefined;
-    at.stop();
     ended();
   }
-  function go(next: number) {
-    touched = true;
-    stop();
-    set(next);
-    at.to(next);
-  }
 
-  const fine = step / max < 0.08;
-  /** Where the handle goes while it is held at a spot, between steps and past the ends too. */
-  function pull(spot: number) {
-    touched = true;
-    stop();
-    const near = clamp(Math.round(spot / step) * step, 0, max);
-    set(near);
-    const past = spot - clamp(spot, 0, max);
-    if (past && wide) {
-      // Past the ends it gives way less and less.
-      const pixels = (past / max) * wide;
-      const give = Math.sign(pixels) * 10 * (1 - Math.exp(-Math.abs(pixels) / 60));
-      return at.to(near + (give / wide) * max, HOLD);
+  /* Under a finger the handle is where the finger is, on the very same frame. */
+  type Grab = { x: number; live: boolean; left: number; wide: number; path: { x: number; time: number }[] };
+  let down: Grab | undefined;
+  /** How far the handle still is from the finger, in values. Taken hold of by its words, it stays that far. */
+  const lag = glide(0, () => down?.live && follow());
+  const spotOf = (x: number, grab: Grab) => (grab.wide ? ((x - grab.left) / grab.wide) * max : value);
+  function follow() {
+    if (!down) return;
+    const spot = spotOf(down.x, down) + lag.get();
+    const inside = clamp(spot, 0, max);
+    set(nearest(spot));
+    if (spot === inside || !wide) return at.jump(inside);
+    // Past the ends it gives way less and less, and never more than 18 pixels.
+    const past = ((spot - inside) / max) * wide;
+    const give = Math.sign(past) * 18 * (1 - 1 / ((Math.abs(past) * 0.55) / 18 + 1));
+    at.jump(inside + (give / wide) * max);
+  }
+  function hold(event: PointerEvent) {
+    if (!down) return;
+    if (!down.live) {
+      down.live = true;
+      touched = true;
+      stop();
+      root.classList.add('is-held');
+      range.focus({ preventScroll: true });
+      const away = at.get() - spotOf(event.clientX, down);
+      lag.jump(away);
+      if ((Math.abs(away) / max) * down.wide > Math.max(half, 16)) lag.to(0, HOLD);
     }
-    if (fine) return at.to(near, HOLD);
-    // Between coarse steps it leans toward the finger, then snaps over.
-    at.to(near + clamp(spot - near, -step / 2, step / 2) * 0.3, { ...MOVE, visualDuration: 0.16 });
+    down.x = event.clientX;
+    down.path.push({ x: event.clientX, time: event.timeStamp });
+    if (down.path.length > 8) down.path.shift();
+    follow();
   }
-
-  const spotOf = (event: PointerEvent) => {
-    const box = track.getBoundingClientRect();
-    return box.width ? ((event.clientX - box.left) / box.width) * max : value;
-  };
-  let down: { x: number; live: boolean } | undefined;
-  const hold = (event: PointerEvent) => {
-    root.classList.add('is-held');
-    range.focus({ preventScroll: true });
-    pull(spotOf(event));
-  };
+  /** Pixels a second over the last moments. A finger that has come to rest throws nothing. */
+  function speedAt(time: number, { path }: Grab) {
+    const recent = path.filter((point) => time - point.time < 90);
+    if (recent.length < 2 || time - recent[recent.length - 1].time > 50) return 0;
+    const [first, last] = [recent[0], recent[recent.length - 1]];
+    return last.time > first.time ? ((last.x - first.x) / (last.time - first.time)) * 1000 : 0;
+  }
   grip.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
+    const box = track.getBoundingClientRect();
+    down = { x: event.clientX, live: false, left: box.left, wide: box.width, path: [] };
     // A finger may only be scrolling past. It has to move sideways or tap.
-    down = { x: event.clientX, live: event.pointerType !== 'touch' };
-    if (!down.live) return;
+    if (event.pointerType === 'touch') return;
     event.preventDefault();
     hold(event);
     try {
@@ -252,35 +271,68 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
     }
   });
   grip.addEventListener('pointermove', (event) => {
-    if (!down) return;
-    if (!down.live && Math.abs(event.clientX - down.x) < 5) return;
-    down.live = true;
+    if (!down || (!down.live && Math.abs(event.clientX - down.x) < 5)) return;
     hold(event);
   });
-  const release = () => {
+  function release(event?: PointerEvent) {
     if (!down) return;
-    const live = down.live;
+    const grab = down;
     down = undefined;
+    lag.stop();
     root.classList.remove('is-held');
-    if (live) at.to(value);
-  };
+    if (!grab.live) return;
+    // Let go in motion, it runs on to where it would come to rest, and settles on the step nearest to that.
+    const speed = event ? (speedAt(event.timeStamp, grab) / (wide || 1)) * max : 0;
+    const thrown = Math.abs(speed / max) * wide > 120;
+    const goal = nearest(at.get() + (thrown ? speed * 0.1 : 0));
+    rolling = thrown;
+    at.to(goal, thrown ? THROW : MOVE, {
+      velocity: thrown ? speed : 0,
+      done() {
+        rolling = false;
+        set(goal);
+      },
+    });
+  }
   grip.addEventListener('pointerup', (event) => {
+    // A tap brings the handle over. It has further to go than a finger that drags.
     if (down && !down.live) {
-      down.live = true;
-      hold(event);
+      const goal = nearest(spotOf(event.clientX, down));
+      down = undefined;
+      touched = true;
+      stop();
+      set(goal);
+      return at.to(goal);
     }
-    release();
+    release(event);
   });
-  for (const end of ['pointercancel', 'lostpointercapture']) grip.addEventListener(end, release);
-  range.addEventListener('input', () => go(Number(range.value)));
+  for (const end of ['pointercancel', 'lostpointercapture']) grip.addEventListener(end, () => release());
+  // A key is pressed many times in a row, so what it does is there at once.
+  range.addEventListener('input', () => {
+    touched = true;
+    stop();
+    set(Number(range.value));
+    at.jump(value);
+  });
 
   set(value, true);
-  measure();
   onResize([frame, track], measure);
+  // The words take more or less room. Told so after the page is laid out, there is no need to ask.
+  onResize([pill], () => {
+    const now = pill.offsetWidth / 2;
+    if (now === half) return;
+    half = now;
+    paint(at.get());
+  });
+  gone(frame, () => {
+    if (down) return;
+    stop();
+    at.jump(value);
+  });
   // A small tug the first time it is seen, to show that it moves.
   seen(frame, 0.7, () => {
     if (touched || still.matches) return;
-    at.to(value + (value < max ? 1 : -1) * max * 0.035, REST, { done: () => !touched && at.to(value) });
+    at.to(value + (value < max ? 1 : -1) * max * 0.035, MOVE, { done: () => !touched && at.to(value) });
   });
 
   return {
@@ -291,7 +343,8 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
       touched = true;
       stop();
       if (still.matches) {
-        go(max);
+        set(max);
+        at.jump(max);
         return ended();
       }
       if (value >= max) at.jump(0);
