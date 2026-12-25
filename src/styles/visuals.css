@@ -175,8 +175,10 @@
 
 .visual .visual__play {
   display: inline-flex;
+  flex: none;
   gap: 0.35rem;
   align-items: center;
+  white-space: nowrap;
   margin-left: auto;
   padding: 0 0.95rem 0 0.75rem;
   border-radius: 1.375rem;
