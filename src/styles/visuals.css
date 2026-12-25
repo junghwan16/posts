@@ -59,14 +59,10 @@
   min-width: 0;
   margin: 0;
   visibility: hidden;
-  opacity: 0;
-  transition: visibility 0s 0.18s;
 }
 
 .visual.is-live .scene.is-on {
   visibility: visible;
-  opacity: 1;
-  transition: none;
 }
 
 .visual :is(.scene__title, .track__title) {
@@ -152,7 +148,7 @@
   height: 0.25rem;
   border-radius: 1rem;
   background: var(--line);
-  transition: height 0.18s ease;
+  transition: height var(--quick);
 }
 
 .visual .visual__dot:is(:hover, :focus-visible) .visual__track {
@@ -169,7 +165,7 @@
 .visual .visual__turn {
   flex: none;
   width: 2.5rem;
-  transition: color 0.18s ease, translate 0.18s ease;
+  transition: color var(--quick), translate var(--quick);
 }
 
 .visual .visual__turn[aria-disabled='true'] {
@@ -186,7 +182,7 @@
   border-radius: 1.375rem;
   background: var(--tray);
   color: var(--ink);
-  transition: scale 0.18s ease;
+  transition: scale var(--quick);
 }
 
 .visual .visual__play svg {
@@ -275,7 +271,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.9rem;
-  transition: scale 0.18s ease, box-shadow 0.18s ease;
+  transition: scale var(--quick), box-shadow var(--quick);
 }
 
 .visual .scrub__grip:hover ~ .scrub__pill .scrub__words {
@@ -314,11 +310,13 @@
   top: 1.6rem;
   height: 0.5rem;
   border-radius: 1rem;
-  background: var(--line-strong);
+  /* What is over by now is darker. --over comes with the handle. */
+  --rest: var(--line-strong);
+  background: linear-gradient(to right, var(--secondary) var(--over, 0%), var(--rest) var(--over, 0%));
 }
 
 .visual .bar--other {
-  background: var(--line);
+  --rest: var(--line);
 }
 
 .visual .bar span {
@@ -337,7 +335,7 @@
 
 .visual.is-live .mark {
   color: var(--secondary);
-  transition: color 0.2s ease;
+  transition: color var(--quick);
 }
 
 .visual.is-live .mark.is-passed {
@@ -350,7 +348,7 @@
 }
 
 .visual .mark::before {
-  transition: scale 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.2s ease;
+  transition: scale var(--move), opacity var(--quick);
   content: '';
   position: absolute;
   top: 0;
@@ -654,7 +652,11 @@
   border-radius: 0.6rem;
   background: var(--raised);
   box-shadow: var(--lift);
-  transform: translate(var(--x), var(--y));
+  transition: scale var(--quick);
+}
+
+.visual .choices.is-held .choices__marker {
+  scale: 0.97;
 }
 
 .visual .choice {
@@ -664,7 +666,7 @@
   border-radius: 0.6rem;
   font-size: 0.875rem;
   white-space: nowrap;
-  transition: color 0.2s ease;
+  transition: color var(--quick);
 }
 
 .visual .choice[aria-pressed='true'] {
@@ -674,7 +676,7 @@
 
 .visual .choice span {
   display: block;
-  transition: scale 0.18s ease;
+  transition: scale var(--quick);
 }
 
 .visual .choice:active span {
@@ -763,7 +765,7 @@
   border-radius: 1.375rem;
   background: var(--tray);
   color: var(--ink);
-  transition: scale 0.18s ease, opacity 0.2s ease;
+  transition: scale var(--quick), opacity var(--quick);
 }
 
 .visual .visual__act--main {
@@ -799,7 +801,7 @@
 .visual.is-live .answer {
   border-radius: 0.8rem;
   background: var(--tray);
-  transition: background 0.25s ease, opacity 0.25s ease;
+  transition: background var(--quick), opacity var(--quick);
 }
 
 .visual .answer__pick {
@@ -817,7 +819,7 @@
 }
 
 .visual .answer__words {
-  transition: translate 0.2s ease;
+  transition: translate var(--quick);
 }
 
 .visual .answer__mark {
@@ -1007,7 +1009,7 @@
 .visual .flow__lines .flow__done {
   stroke: var(--green);
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--quick);
 }
 
 .visual.is-live .flow {
@@ -1037,7 +1039,7 @@
   background: var(--tray);
   line-height: 1.4;
   text-align: left;
-  transition: background 0.25s ease;
+  transition: background var(--quick);
 }
 
 .visual .task__in {
@@ -1215,7 +1217,7 @@
 
 /* As tall as the usual number of runs, so the page mostly stays put. */
 .visual .lab__result {
-  min-height: 34rem;
+  min-height: 27rem;
 }
 
 .visual .lab__track {
@@ -1240,11 +1242,11 @@
 }
 
 .visual .lab__run .runs__line i {
-  transition: background 0.2s ease;
+  transition: background var(--quick);
 }
 
 .visual .lab__run .runs__span {
-  transition: background 0.2s ease, opacity 0.25s ease;
+  transition: background var(--quick), opacity var(--quick);
 }
 
 .visual .lab__run:hover .runs__line i {
@@ -1300,7 +1302,7 @@
   color: var(--background);
   font-size: 0.8125rem;
   line-height: 1.875rem;
-  transition: background 0.25s ease;
+  transition: background var(--quick);
 }
 
 .visual .is-wrong .report__block:not(.is-first) {

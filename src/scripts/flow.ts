@@ -1,4 +1,8 @@
-import { SOFT, SPRING, button, draw as shape, make, onResize, play, status, still, swap } from './controls';
+import { button, draw as shape, make, onResize, status } from './controls';
+import { MOVE, play, still, swap } from './motion';
+
+/** How long a line takes to reach the next task, in ms */
+const LINE = 380;
 
 type State = '대기' | '실행 중' | '성공' | '실패' | '앞에서 막힘';
 type Task = {
@@ -48,7 +52,7 @@ export function flow(figure: HTMLElement) {
       if (failing.has(task.name)) failing.delete(task.name);
       else failing.add(task.name);
       reset();
-      play(node, { scale: [0.96, 1] }, { ...SPRING, bounce: 0.5 });
+      play(node, { scale: [0.97, 1] }, { ...MOVE, bounce: 0.45 });
     });
     return task;
   });
@@ -78,17 +82,14 @@ export function flow(figure: HTMLElement) {
         task.look = look;
         node.dataset.look = look;
         icon.setAttribute('d', ICONS[look]);
-        if (look === 'done' || look === 'lost') play(icon, { pathLength: [0, 1] }, { duration: 0.3, ease: 'easeOut' });
-        // The spinning is done by the styles, and needs the whole line.
-        else icon.removeAttribute('stroke-dasharray');
-        if (look === 'lost') play(node, { x: [0, -6, 5, -3, 0] }, { duration: 0.34 });
-        if (look === 'work') play(node, { scale: [0.97, 1] }, SPRING);
+        if (look === 'done' || look === 'lost') play(icon, { draw: [0, 1] }, { type: 'keyframes', duration: 0.26, ease: 'easeOut' });
+        if (look === 'lost') play(node, { x: [0, -5, 4, -2, 0] }, { type: 'keyframes', duration: 0.32, ease: 'easeOut' });
       }
       swap(word, planned ? '실패할 예정' : state);
       const times = ran ? `${ran}번` : '';
       if (count.textContent !== times) {
         count.textContent = times;
-        if (times) play(count, { scale: [1.5, 1], opacity: [0, 1] }, SPRING);
+        if (times) play(count, { scale: [1.35, 1] }, MOVE);
       }
       node.setAttribute('aria-label', `${name}, ${planned ? '실패할 예정' : state}${ran ? `, ${ran}번 돎` : ''}. 누르면 ${failing.has(name) ? '성공하게' : '실패하게'} 바꾼다`);
       node.setAttribute('aria-disabled', String(run !== 0));
@@ -98,7 +99,7 @@ export function flow(figure: HTMLElement) {
       if (on === edge.on) continue;
       edge.on = on;
       edge.flow.style.opacity = on ? '1' : '0';
-      if (on) play(edge.flow, { pathLength: [0, 1] }, { duration: 0.42, ease: 'easeInOut' });
+      if (on) play(edge.flow, { draw: [0, 1] }, { type: 'keyframes', duration: LINE / 1000, ease: 'easeInOut' });
     }
     const stuck = tasks.some(({ state }) => state === '실패');
     all.setAttribute('aria-disabled', String(run !== 0));
@@ -129,7 +130,7 @@ export function flow(figure: HTMLElement) {
       for (const task of held) task.state = '앞에서 막힘';
       draw();
       // Wait until the line has reached the next task.
-      if (working.some(({ before }) => before.length)) await pause(320);
+      if (working.some(({ before }) => before.length)) await pause(LINE - 40);
       for (const task of working) Object.assign(task, { state: '실행 중', ran: task.ran + 1 });
       draw();
       // Tasks side by side do not end at the very same moment.
@@ -151,7 +152,7 @@ export function flow(figure: HTMLElement) {
         : `모두 성공했다. ${tasks.map(({ name, ran }) => `${name} ${ran}번`).join(', ')}.`
     );
     draw();
-    if (lost.length) play(again, { scale: [1, 1.05, 1] }, { duration: 0.45 });
+    if (lost.length) play(again, { scale: [1, 1.04, 1] }, { type: 'keyframes', duration: 0.4, ease: 'easeInOut' });
   }
 
   all.addEventListener('click', () => {

@@ -1,3 +1,5 @@
+import { slider } from './slider';
+
 const toc = document.querySelector<HTMLDetailsElement>('.article-toc');
 const rail = document.querySelector<HTMLElement>('.toc-rail');
 
@@ -24,9 +26,25 @@ if (toc && rail) {
       event.target instanceof Element &&
       event.target.closest('[data-toc-link]')
     ) {
+      toc.classList.add('is-instant');
       toc.open = false;
+      window.setTimeout(() => toc.classList.remove('is-instant'), 50);
     }
   });
+
+  const dot = document.createElement('span');
+  dot.className = 'toc-rail__dot';
+  dot.setAttribute('aria-hidden', 'true');
+  rail.querySelector('.toc-list')?.append(dot);
+  const slide = slider(dot);
+  function moveDot() {
+    const link = activeSection?.link;
+    if (!link || !link.offsetHeight) return slide(undefined);
+    // Level with the first line of the link
+    const { paddingTop, lineHeight, paddingLeft } = getComputedStyle(link);
+    const line = parseFloat(paddingTop) + parseFloat(lineHeight) / 2;
+    slide({ x: parseFloat(paddingLeft) - 11, y: link.offsetTop + line - dot.offsetHeight / 2 });
+  }
 
   function revealCurrentLink() {
     if (!rail || !rail.clientHeight || !activeSection) return;
@@ -61,6 +79,7 @@ if (toc && rail) {
     currentSection?.link.setAttribute('aria-current', 'location');
     currentSection?.mobileLink?.setAttribute('aria-current', 'location');
     activeSection = currentSection;
+    moveDot();
     revealCurrentLink();
   }
 
@@ -72,9 +91,13 @@ if (toc && rail) {
   window.addEventListener('hashchange', scheduleUpdate);
   window.addEventListener('resize', () => {
     scheduleUpdate();
+    moveDot();
     revealCurrentLink();
   });
-  document.fonts.ready.then(scheduleUpdate);
+  document.fonts.ready.then(() => {
+    scheduleUpdate();
+    moveDot();
+  });
   scheduleUpdate();
 }
 
@@ -100,7 +123,12 @@ if (clipboard) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'copy-code';
-    button.textContent = '복사';
+    for (const [name, words] of [['start', '복사'], ['done', '복사됨']]) {
+      const span = document.createElement('span');
+      span.className = `copy-code__${name}`;
+      span.textContent = words;
+      button.append(span);
+    }
     const isText = rawLang === 'text' || rawLang === 'markdown';
     button.setAttribute('aria-label', isText ? '내용 복사' : '코드 복사');
 
@@ -117,12 +145,18 @@ if (clipboard) {
       try {
         await clipboard.writeText(pre.textContent ?? '');
         if (attempt !== copyAttempt) return;
+        // The button shows it, the status only says it.
+        status.classList.add('visually-hidden');
         status.textContent = '복사됨';
+        button.classList.add('is-done');
         resetTimer = window.setTimeout(() => {
+          button.classList.remove('is-done');
           status.textContent = '';
         }, 2000);
       } catch {
         if (attempt !== copyAttempt) return;
+        button.classList.remove('is-done');
+        status.classList.remove('visually-hidden');
         status.textContent = '직접 선택해 복사하세요.';
       }
     });

@@ -1,4 +1,5 @@
-import { SOFT, SPRING, button, draw, glide, make, play, status } from './controls';
+import { button, draw, make, status } from './controls';
+import { MOVE, REST, glide, play } from './motion';
 
 const MARKS = { true: 'M3.2 8.6 6.6 12l6.4-7.6', false: 'M4 4l8 8M12 4l-8 8' };
 
@@ -21,7 +22,7 @@ export function quiz(figure: HTMLElement) {
     why.replaceWith(fold);
     fold.append(why);
     label.replaceWith(pick);
-    const height = glide(0, (value) => (fold.style.height = `${Math.max(value, 0)}px`), SOFT);
+    const height = glide(0, (value) => (fold.style.height = `${Math.max(value, 0)}px`), REST);
     return { answer, pick, why, fold, line, height, right };
   });
   for (const { answer, pick, why, fold, line, height, right } of answers) {
@@ -30,16 +31,14 @@ export function quiz(figure: HTMLElement) {
       if (answer.classList.contains('is-picked')) return;
       answer.classList.add('is-picked');
       pick.setAttribute('aria-pressed', 'true');
-      height.to(why.offsetHeight);
       // Once it is open, let it follow the width of the page.
-      window.setTimeout(() => (fold.style.height = 'auto'), 1200);
-      play(line, { pathLength: [0, 1] }, { duration: 0.35, ease: 'easeOut' });
-      play(why, { opacity: [0, 1] }, { duration: 0.3, delay: 0.08 });
+      height.to(why.offsetHeight, REST, { done: () => (fold.style.height = 'auto') });
+      play(line, { draw: [0, 1] }, { type: 'keyframes', duration: 0.28, ease: 'easeOut' });
       if (right) {
         figure.classList.add('is-solved');
-        play(pick, { scale: [0.985, 1] }, { ...SPRING, bounce: 0.5 });
+        play(pick, { scale: [0.985, 1] }, { ...MOVE, bounce: 0.45 });
       } else {
-        play(pick, { x: [0, -7, 6, -4, 2, 0] }, { duration: 0.38 });
+        play(pick, { x: [0, -6, 5, -3, 1, 0] }, { type: 'keyframes', duration: 0.36, ease: 'easeOut' });
       }
     });
   }

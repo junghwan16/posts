@@ -1,5 +1,6 @@
 // Which runs a schedule makes. The rules are checked against next_dagrun_info() of Airflow 2.11.2 and 3.4.1.
-import { SOFT, choicesFor, code, glide, make, scrubFor, status, swap } from '../scripts/controls';
+import { choicesFor, code, make, scrubFor, status } from '../scripts/controls';
+import { REST, glide, swap, type Glide } from '../scripts/motion';
 
 export type Run = { from: number; to: number; starts: number };
 export type Setting = { cron: string; interval: boolean; catchup: boolean; on: number };
@@ -35,10 +36,10 @@ export const ds = (day: number) => (day === 1 ? '2025-12-31' : `2026-01-${String
 type Row = {
   node: HTMLButtonElement;
   span: HTMLElement;
-  from: ReturnType<typeof glide>;
-  to: ReturnType<typeof glide>;
-  starts: ReturnType<typeof glide>;
-  size: ReturnType<typeof glide>;
+  from: Glide;
+  to: Glide;
+  starts: Glide;
+  size: Glide;
 };
 
 export default function schedule(figure: HTMLElement) {
@@ -46,7 +47,9 @@ export default function schedule(figure: HTMLElement) {
   const ways = ['Airflow 2의 문자열', 'Airflow 3의 문자열', 'CronDataIntervalTimetable'];
   let way = 2;
   /** The day a run's interval ends on. No two runs share one, so a run keeps its row when the settings change. */
-  let picked = 5;
+  let picked = 0;
+  /** What the reader pressed. It stays picked for as long as the settings leave it there. */
+  let pressed = 0;
 
   const sample = make('pre', 'lab__code');
   const rows = make('div', 'lab__runs');
@@ -73,22 +76,22 @@ export default function schedule(figure: HTMLElement) {
     line.append(...Array.from({ length: LAST }, () => make('i')), span, dot);
     node.append(line);
     node.addEventListener('click', () => {
-      picked = run.to;
+      pressed = run.to;
       draw();
     });
     let ready = false;
     const edges = () => {
-      span.style.left = percent(from.value.get());
-      span.style.width = `${(Math.max(to.value.get() - from.value.get(), 0) / LAST) * 100}%`;
+      span.style.left = percent(from.get());
+      span.style.width = `${(Math.max(to.get() - from.get(), 0) / LAST) * 100}%`;
     };
     // A new run grows back from the end of its days.
-    const from = glide(first ? run.from : run.to, () => ready && edges(), SOFT);
-    const to = glide(run.to, () => ready && edges(), SOFT);
+    const from = glide(first ? run.from : run.to, () => ready && edges(), REST);
+    const to = glide(run.to, () => ready && edges(), REST);
     const starts = glide(run.starts, (value) => (dot.style.left = percent(value)));
     const size = glide(first ? 1 : 0, (value) => {
       node.style.height = `${Math.max(value, 0) * 1.75}rem`;
       node.style.opacity = `${Math.min(Math.max(value, 0), 1)}`;
-    }, SOFT);
+    }, REST);
     ready = true;
     edges();
     return { node, span, from, to, starts, size };
@@ -97,7 +100,7 @@ export default function schedule(figure: HTMLElement) {
   function draw(speak = true, first = false) {
     const { cron, interval, catchup, on } = setting;
     const runs = runsOf(setting);
-    if (!runs.some(({ to }) => to === picked)) picked = runs[0]?.to ?? 0;
+    picked = (runs.find(({ to }) => to === pressed) ?? runs[0])?.to ?? 0;
 
     const written = way === 2 ? ['    schedule=CronDataIntervalTimetable(', `        "${cron}", timezone=SEOUL`, '    ),'] : [`    schedule="${cron}",`];
     const text = ['with DAG(', '    start_date=pendulum.datetime(2026, 1, 1, tz=SEOUL),', ...written, `    catchup=${catchup ? 'True' : 'False'},`, ')'];
@@ -117,8 +120,7 @@ export default function schedule(figure: HTMLElement) {
       if (keep.has(to)) continue;
       drawn.delete(to);
       row.node.disabled = true;
-      row.size.to(0);
-      window.setTimeout(() => row.node.remove(), 600);
+      row.size.to(0, REST, { done: () => row.node.remove() });
     }
     runs.forEach((run, index) => {
       let row = drawn.get(run.to);

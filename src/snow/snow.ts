@@ -259,11 +259,14 @@ if (canvas && ground && air && earth) {
   if (toggle) {
     toggle.hidden = false;
     toggle.setAttribute('aria-pressed', String(on));
+    canvas.parentElement?.classList.toggle('is-off', !on);
     toggle.addEventListener('click', () => {
       on = !on;
       toggle.setAttribute('aria-pressed', String(on));
-      cover(true);
-      drawAir();
+      // Off, the flakes stop where they are and fade.
+      canvas.parentElement?.classList.toggle('is-off', !on);
+      if (on) cover(true);
+      if (on) drawAir();
       try {
         localStorage.setItem('snow', on ? 'on' : 'off');
       } catch {

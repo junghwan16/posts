@@ -1,60 +1,5 @@
 // The parts that the pictures in posts are worked with. Styles in src/styles/visuals.css.
-import { animate, inView, motionValue } from 'motion';
-
-export const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-type How = { type: 'spring'; visualDuration: number; bounce: number } | { duration: number; ease: 'easeOut' };
-/** Lands with a little give. */
-export const SPRING: How = { type: 'spring', visualDuration: 0.34, bounce: 0.2 };
-/** Lands flat, for text and heights. */
-export const SOFT: How = { type: 'spring', visualDuration: 0.38, bounce: 0 };
-/** Arrives on time, for numbers that are read. */
-export const COUNT: How = { duration: 0.45, ease: 'easeOut' };
-/** Stays right under the finger. */
-const TIGHT: How = { type: 'spring', visualDuration: 0.09, bounce: 0 };
-
-export const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
-
-/** A number that springs to where it is sent, and keeps its speed when it is sent elsewhere on the way. */
-export function glide(start: number, write: (value: number) => void, how = SPRING) {
-  const value = motionValue(start);
-  let goal = start;
-  value.on('change', write);
-  write(start);
-  const jump = (next: number) => {
-    goal = next;
-    value.jump(next);
-    write(next);
-  };
-  return {
-    value,
-    goal: () => goal,
-    jump,
-    to(next: number, other = how) {
-      if (still.matches) return jump(next);
-      goal = next;
-      animate(value, next, other);
-    },
-  };
-}
-
-/** Plays once on an element, unless the reader asked for less motion. */
-export function play(node: Element, frames: Record<string, unknown>, options: Record<string, unknown> = SOFT) {
-  if (!still.matches) return animate(node, frames as never, options as never);
-}
-
-/** New words come up from below. */
-export function swap(node: HTMLElement, text: string) {
-  if (node.textContent === text) return;
-  node.textContent = text;
-  play(node, { opacity: [0, 1], y: [5, 0] }, { duration: 0.24, ease: 'easeOut' });
-}
-
-/** Runs once, when the picture is first well in view. */
-export function seen(node: Element, start: () => void) {
-  if (!('IntersectionObserver' in window)) return;
-  inView(node, () => start(), { amount: 0.6 });
-}
+import { HOLD, MOVE, REST, clamp, evenly, glide, seen, still } from './motion';
 
 export function onResize(nodes: Element[], act: () => void) {
   if (!('ResizeObserver' in window)) return;
@@ -108,17 +53,33 @@ export function choicesFor(name: string, labels: (string | Node)[], pick: (index
     choice.addEventListener('click', () => choose(index));
     return choice;
   });
-  const [x, y, width, height] = [
-    glide(0, (value) => marker.style.setProperty('--x', `${value}px`)),
-    glide(0, (value) => marker.style.setProperty('--y', `${value}px`)),
-    glide(0, (value) => (marker.style.width = `${Math.max(value, 0)}px`)),
-    glide(0, (value) => (marker.style.height = `${Math.max(value, 0)}px`)),
-  ];
+  const box = { left: 0, right: 0, top: 0, bottom: 0 };
+  const edge = (side: keyof typeof box) =>
+    glide(0, (value) => {
+      box[side] = value;
+      marker.style.transform = `translate(${box.left}px, ${box.top}px)`;
+      marker.style.width = `${Math.max(box.right - box.left, 0)}px`;
+      marker.style.height = `${Math.max(box.bottom - box.top, 0)}px`;
+    });
+  const [left, right, top, bottom] = [edge('left'), edge('right'), edge('top'), edge('bottom')];
 
   function place(now = false) {
     const on = buttons[current];
-    const goals = [on.offsetLeft, on.offsetTop, on.offsetWidth, on.offsetHeight];
-    [x, y, width, height].forEach((side, index) => (now ? side.jump(goals[index]) : side.to(goals[index])));
+    const goal = { left: on.offsetLeft, right: on.offsetLeft + on.offsetWidth, top: on.offsetTop, bottom: on.offsetTop + on.offsetHeight };
+    // The edge in front sets off faster than the one behind, so the marker stretches on its way.
+    const [front, behind] = [{ ...MOVE, visualDuration: 0.22 }, { ...MOVE, visualDuration: 0.36 }];
+    const pair = (first: typeof left, second: typeof left, start: number, end: number) => {
+      if (now) {
+        first.jump(start);
+        second.jump(end);
+        return;
+      }
+      const ahead = start > first.goal();
+      first.to(start, ahead ? behind : front);
+      second.to(end, ahead ? front : behind);
+    };
+    pair(left, right, goal.left, goal.right);
+    pair(top, bottom, goal.top, goal.bottom);
   }
   function choose(index: number) {
     if (index === current) return;
@@ -132,12 +93,13 @@ export function choicesFor(name: string, labels: (string | Node)[], pick: (index
   // Dragging picks whatever is under the pointer.
   let from: { x: number; y: number } | undefined;
   group.addEventListener('pointerdown', (event) => {
-    if (event.button === 0) from = { x: event.clientX, y: event.clientY };
+    if (event.button !== 0) return;
+    from = { x: event.clientX, y: event.clientY };
+    group.classList.add('is-held');
   });
   group.addEventListener('pointermove', (event) => {
     if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) < 6) return;
     if (event.pointerType === 'mouse' && event.buttons === 0) return void (from = undefined);
-    group.classList.add('is-held');
     const under = buttons.findIndex((choice) => {
       const box = choice.getBoundingClientRect();
       return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top - 12 && event.clientY <= box.bottom + 12;
@@ -202,10 +164,13 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
 
   let [left, wide, room, half] = [0, 0, 0, 0];
   let touched = false;
-  let running: { stop: () => void } | undefined;
   let onStop: (() => void) | undefined;
 
-  const at = glide(value, paint);
+  const at = glide(value, (raw) => {
+    // On its own, the value follows the handle.
+    if (onStop) set(clamp(Math.floor(raw / step) * step, 0, max));
+    paint(raw);
+  });
   function paint(raw: number) {
     const shown = clamp(raw, 0, max);
     const text = move(shown);
@@ -213,15 +178,16 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
       words.textContent = text;
       half = pill.offsetWidth / 2;
     }
-    const x = left + (shown / max) * wide;
+    const x = left + (raw / max) * wide;
     rule.style.transform = `translateX(${x}px)`;
-    // The words stay inside the picture. The line stays where it belongs.
-    pill.style.transform = `translateX(${room ? clamp(x, half, room - half) : x}px) translateX(-50%)`;
+    // The words stay inside the picture, apart from the little they give when pulled past an end.
+    const give = ((raw - shown) / max) * wide;
+    pill.style.transform = `translateX(${(room ? clamp(x, half, room - half) : x) + (room ? give : 0)}px) translateX(-50%)`;
   }
   function measure() {
     const [outer, inner] = [frame.getBoundingClientRect(), track.getBoundingClientRect()];
     [left, wide, room, half] = [inner.left - outer.left, inner.width, outer.width, pill.offsetWidth / 2];
-    paint(at.value.get());
+    paint(at.get());
   }
   function set(next: number, first = false) {
     if (next === value && !first) return;
@@ -230,28 +196,47 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
     range.setAttribute('aria-valuetext', settle(next, first));
   }
   function stop() {
-    running?.stop();
-    running = undefined;
-    onStop?.();
+    if (!onStop) return;
+    const ended = onStop;
     onStop = undefined;
+    at.stop();
+    ended();
   }
-  function go(next: number, held = false) {
+  function go(next: number) {
     touched = true;
     stop();
     set(next);
-    at.to(next, held && step / max < 0.08 ? TIGHT : SPRING);
+    at.to(next);
   }
 
-  const under = (event: PointerEvent) => {
+  const fine = step / max < 0.08;
+  /** Where the handle goes while it is held at a spot, between steps and past the ends too. */
+  function pull(spot: number) {
+    touched = true;
+    stop();
+    const near = clamp(Math.round(spot / step) * step, 0, max);
+    set(near);
+    const past = spot - clamp(spot, 0, max);
+    if (past && wide) {
+      // Past the ends it gives way less and less.
+      const pixels = (past / max) * wide;
+      const give = Math.sign(pixels) * 10 * (1 - Math.exp(-Math.abs(pixels) / 60));
+      return at.to(near + (give / wide) * max, HOLD);
+    }
+    if (fine) return at.to(near, HOLD);
+    // Between coarse steps it leans toward the finger, then snaps over.
+    at.to(near + clamp(spot - near, -step / 2, step / 2) * 0.3, { ...MOVE, visualDuration: 0.16 });
+  }
+
+  const spotOf = (event: PointerEvent) => {
     const box = track.getBoundingClientRect();
-    const spot = box.width ? ((event.clientX - box.left) / box.width) * max : value;
-    return clamp(Math.round(spot / step) * step, 0, max);
+    return box.width ? ((event.clientX - box.left) / box.width) * max : value;
   };
   let down: { x: number; live: boolean } | undefined;
   const hold = (event: PointerEvent) => {
     root.classList.add('is-held');
     range.focus({ preventScroll: true });
-    go(under(event), true);
+    pull(spotOf(event));
   };
   grip.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
@@ -273,11 +258,17 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
     hold(event);
   });
   const release = () => {
+    if (!down) return;
+    const live = down.live;
     down = undefined;
     root.classList.remove('is-held');
+    if (live) at.to(value);
   };
   grip.addEventListener('pointerup', (event) => {
-    if (down && !down.live) hold(event);
+    if (down && !down.live) {
+      down.live = true;
+      hold(event);
+    }
     release();
   });
   for (const end of ['pointercancel', 'lostpointercapture']) grip.addEventListener(end, release);
@@ -287,15 +278,13 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
   measure();
   onResize([frame, track], measure);
   // A small tug the first time it is seen, to show that it moves.
-  seen(frame, () => {
+  seen(frame, 0.7, () => {
     if (touched || still.matches) return;
-    at.to(value + (value < max ? 1 : -1) * max * 0.045, SOFT);
-    window.setTimeout(() => !touched && at.to(value), 330);
+    at.to(value + (value < max ? 1 : -1) * max * 0.035, REST, { done: () => !touched && at.to(value) });
   });
 
   return {
     value: () => value,
-    go,
     stop,
     /** Moves on its own to the end, evenly. */
     run(seconds: number, ended: () => void) {
@@ -305,21 +294,14 @@ export function scrubFor({ name, max, step, value, frame, track, anywhere = true
         go(max);
         return ended();
       }
-      const from = value >= max ? 0 : at.value.get();
       if (value >= max) at.jump(0);
+      const from = at.get();
       onStop = ended;
-      const off = at.value.on('change', (now) => set(clamp(Math.floor(now / step) * step, 0, max)));
-      const moving = animate(at.value, max, { duration: seconds * ((max - from) / max), ease: 'linear' });
-      running = {
-        stop() {
-          off();
-          moving.stop();
+      at.to(max, evenly(seconds * ((max - from) / max)), {
+        done() {
+          set(max);
+          stop();
         },
-      };
-      void moving.then(() => {
-        if (at.value.get() < max || !running) return;
-        set(max);
-        stop();
       });
     },
   };

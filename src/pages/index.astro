@@ -31,7 +31,7 @@ for (const post of posts) {
               <li class="post-list__item">
                 <a href={`${base}/${post.id}/`} class="post-list__link" aria-labelledby={`post-${post.id}`}>
                   <div class="post-list__row">
-                    <h3 class="post-list__title" id={`post-${post.id}`}>{post.data.title}</h3>
+                    <h3 class="post-list__title" id={`post-${post.id}`} style={`view-transition-name: post-${post.id}`}>{post.data.title}</h3>
                     <time class="post-list__date" datetime={post.data.pubDate.toISOString()}>
                       {formatMonthDay(post.data.pubDate)}
                     </time>
