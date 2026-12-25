@@ -4,7 +4,7 @@ pubDate: 2026-12-22
 description: 'AI 시대에 남의 것을 그대로 베끼는 비용은 거의 없어졌다. 그렇다면 진짜 베낄 수 없는 것은 어디에 숨어 있을까.'
 ---
 
-<img src="/posts/images/uncopyable-cover.png" width="220" height="314" alt="『언카피어블』 표지" />
+<img src="/posts/images/uncopyable-cover.webp" width="220" height="314" alt="『언카피어블』 표지" />
 
 [『언카피어블』](https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000003053318)을 읽게 된 이유는 단순했다. 스퀘어라는 회사가 예전부터 궁금했고, 잭 도시의 팬이기도 했다.
 

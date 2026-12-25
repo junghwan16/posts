@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import Snow from '../components/Snow.astro';
 import katexStyles from 'katex/dist/katex.min.css?url';
-import visualStyles from '../styles/visuals.css?url';
+import visualStyles from '../styles/visuals.css?inline';
 
 interface Props {
   title: string;
@@ -25,20 +25,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)" />
     {description && <meta name="description" content={description} />}
     <link rel="alternate" type="application/rss+xml" title="글 목록" href={`${base}/rss.xml`} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Nanum+Gothic+Coding:wght@400;700&display=swap"
-    />
-    <link
-      rel="stylesheet"
-      crossorigin
-      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-    />
     {hasMath && <link rel="stylesheet" href={katexStyles} />}
-    {hasVisuals && <link rel="stylesheet" href={visualStyles} />}
+    {hasVisuals && <style is:inline set:html={visualStyles} />}
     <title>{title}</title>
   </head>
   <body>

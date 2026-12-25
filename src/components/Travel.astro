@@ -1,0 +1,36 @@
+---
+// Carries the pressed title from the list to the post and back. It has to run before the first paint of a page,
+// so it is a plain script in the page itself.
+interface Props {
+  /** The post on this page. The list leaves it out. */
+  post?: string;
+}
+
+const { post } = Astro.props;
+---
+
+<script is:inline define:vars={{ post }}>
+  const heading = document.querySelector('.article-title');
+  const name = (node, value) => node && (node.style.viewTransitionName = value);
+  const store = (act) => {
+    try {
+      return act(sessionStorage);
+    } catch {
+      // Storage is blocked: the page changes over as a whole.
+    }
+  };
+  if (post) {
+    addEventListener('pageshow', () => store((kept) => kept.setItem('post', post)));
+    // A title that has scrolled away has nowhere to travel from.
+    addEventListener('pageswap', () => heading.getBoundingClientRect().bottom < 0 && name(heading, 'none'));
+    addEventListener('pagereveal', () => name(heading, ''));
+  } else {
+    const titles = () => document.querySelectorAll('.post-list__title');
+    const only = (id) => titles().forEach((title) => name(title, title.id === `post-${id}` ? 'post-title' : ''));
+    addEventListener('pagereveal', (event) => event.viewTransition && only(store((kept) => kept.getItem('post'))));
+    document.addEventListener('click', (event) => {
+      const title = event.target.closest?.('.post-list__link')?.querySelector('.post-list__title');
+      if (title) only(title.id.slice(5));
+    });
+  }
+</script>

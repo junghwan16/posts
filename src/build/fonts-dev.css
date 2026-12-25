@@ -1,0 +1,6 @@
+/* Only for pnpm dev. The build cuts its own files (fonts.mjs). */
+@import 'pretendard/dist/web/variable/pretendardvariable.css';
+@import '@fontsource/nanum-gothic-coding/korean-400.css';
+@import '@fontsource/nanum-gothic-coding/korean-700.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';

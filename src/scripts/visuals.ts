@@ -1,12 +1,15 @@
 // Controls for the blocks drawn by src/markdown/visuals.mjs. The words are already on the page.
-import { button, choicesFor, make, playButton, scrubFor, status } from './controls';
-import { MOVE, REST, arrive, evenly, glide, play, seen, still, swap, type Glide } from './motion';
+import { button, choicesFor, make, onResize, playButton, scrubFor, status } from './controls';
+import { MOVE, THROW, arrive, easeInOut, eased, evenly, glide, gone, play, seen, still, swap, together, type Glide } from './motion';
 import { chart } from './chart';
 import { flow } from './flow';
 import { quiz } from './quiz';
 
-/** src/widgets/이름.ts, each with a default export that fills its figure. */
-const widgets = import.meta.glob<(figure: HTMLElement) => void>('../widgets/*.ts', { eager: true, import: 'default' });
+/** src/widgets/이름.ts, each with a default export that fills its figure. Only posts with one load it. */
+const widgets = import.meta.glob<(figure: HTMLElement) => void>('../widgets/*.ts', { import: 'default' });
+
+/** A bar shows part of a line as wide as the picture. Cutting it out needs no new layout, unlike moving its edges. */
+const part = (from: number, to: number) => `inset(0 ${100 - to}% 0 ${from}% round 1rem)`;
 
 function steps(figure: HTMLElement) {
   const scenes = Array.from(figure.querySelectorAll<HTMLElement>('.scene'));
@@ -29,10 +32,10 @@ function steps(figure: HTMLElement) {
   };
   const last = scenes.length - 1;
   let current = 0;
-  let timer = 0;
+  let playing = false;
 
   const toggle = playButton(() => {
-    if (timer) return stop();
+    if (playing) return stop();
     if (current === last) show(0);
     playOn();
   });
@@ -44,7 +47,7 @@ function steps(figure: HTMLElement) {
     const fill = make('span', 'visual__fill');
     track.append(fill);
     dot.append(track);
-    return { dot, fill, amount: glide(0, (value) => (fill.style.width = `${Math.min(Math.max(value, 0), 1) * 100}%`), REST) };
+    return { dot, fill, amount: glide(0, (value) => (fill.style.transform = `translateX(${Math.min(Math.max(value, 0), 1) * 100 - 100}%)`)) };
   });
   const bar = make('div', 'visual__bar');
   bar.append(back, ...dots.map(({ dot }) => dot), next, toggle.node);
@@ -55,7 +58,7 @@ function steps(figure: HTMLElement) {
     dots.forEach(({ dot }, index) => dot.setAttribute('aria-current', index === current ? 'step' : 'false'));
     back.setAttribute('aria-disabled', String(current === 0));
     next.setAttribute('aria-disabled', String(current === last));
-    toggle.show(timer ? '멈춤' : current === last ? '처음부터' : '재생');
+    toggle.show(playing ? '멈춤' : current === last ? '처음부터' : '재생');
   }
 
   function show(index: number) {
@@ -73,7 +76,7 @@ function steps(figure: HTMLElement) {
       for (const [name, part] of partsOf(to)) {
         if (part.outerHTML === before.get(name)?.outerHTML) continue;
         const words = !part.matches('dd');
-        play(part, words ? { opacity: [0.35, 1], x: [10 * way, 0] } : { opacity: [0.35, 1], y: [7 * way, 0] }, words ? REST : MOVE, { delay: words ? 0 : 0.05 * ++turn });
+        play(part, words ? { opacity: [0.35, 1], x: [10 * way, 0] } : { opacity: [0.35, 1], y: [7 * way, 0] }, MOVE, { delay: words ? 0 : 0.05 * ++turn });
       }
       spoken.textContent = `${titleOf(to)}. ${textOf(to)}`;
     }
@@ -81,8 +84,7 @@ function steps(figure: HTMLElement) {
   }
 
   function stop() {
-    window.clearTimeout(timer);
-    timer = 0;
+    playing = false;
     dots[current].amount.to(1);
     draw();
   }
@@ -90,14 +92,22 @@ function steps(figure: HTMLElement) {
   /** Longer scenes stay up longer, and the bar of the scene shows how much is left. */
   function playOn() {
     const { amount } = dots[current];
-    amount.jump(0);
-    const wait = 1.5 + textOf(scenes[current]).length * 0.045;
-    amount.to(1, evenly(wait));
-    timer = window.setTimeout(() => {
-      timer = 0;
+    playing = true;
+    const next = () => {
+      playing = false;
       show(current + 1);
       if (current < last) playOn();
-    }, wait * 1000);
+    };
+    const wait = 1.5 + textOf(scenes[current]).length * 0.045;
+    if (still.matches) {
+      // Nothing fills up then, but the scenes still take turns.
+      const shown = current;
+      window.setTimeout(() => playing && shown === current && next(), wait * 1000);
+    } else {
+      amount.jump(0);
+      // The bar is the clock, so the scene can't change before it is full.
+      amount.to(1, evenly(wait), { done: next });
+    }
     draw();
   }
 
@@ -117,6 +127,7 @@ function steps(figure: HTMLElement) {
     dots[current].dot.focus();
   });
 
+  gone(figure, () => playing && stop());
   figure.append(bar, spoken);
   scenes[0].classList.add('is-on');
   dots[0].amount.jump(1);
@@ -135,7 +146,7 @@ function timeline(figure: HTMLElement) {
   });
   const bars = Array.from(figure.querySelectorAll<HTMLElement>('.bar'), (bar) => {
     const from = parseFloat(bar.style.left || '0');
-    return { bar, from, wide: parseFloat(bar.style.width || '0') };
+    return { bar, from, wide: parseFloat(bar.style.width || '0'), over: -1 };
   });
   const marks = Array.from(figure.querySelectorAll<HTMLElement>('.mark'), (mark) => ({ mark, at: (parseFloat(mark.style.left) / 100) * length }));
   const frame = make('div', 'tracks');
@@ -153,9 +164,12 @@ function timeline(figure: HTMLElement) {
     line: false,
     move(at) {
       const place = (at / length) * 100;
-      for (const cut of cuts) cut.style.left = `${place}%`;
+      for (const cut of cuts) cut.style.transform = `translateX(${place}%)`;
       // The part of a bar that is already over gets darker.
-      for (const { bar, from, wide } of bars) bar.style.setProperty('--over', `${Math.min(Math.max((place - from) / wide, 0), 1) * 100}%`);
+      for (const one of bars) {
+        const over = Math.min(Math.max((place - one.from) / one.wide, 0), 1) * 100;
+        if (over !== one.over) one.bar.style.setProperty('--over', `${(one.over = over)}%`);
+      }
       for (const { mark, at: when } of marks) {
         const passed = at >= when;
         if (passed === mark.classList.contains('is-passed')) continue;
@@ -187,17 +201,32 @@ function states(figure: HTMLElement) {
   const { name = '' } = figure.dataset;
   const all = Array.from(figure.querySelectorAll<HTMLElement>('.state'));
   const nameOf = (state: HTMLElement) => state.querySelector<HTMLElement>('.state__name')!;
+  type Piece = { node: HTMLElement; left: number; width: number; look: 'part' | 'dot' | 'bar' };
   const pieces = all.map((state) =>
     Array.from(state.querySelectorAll<HTMLElement>('.runs__line, .bars__line'), (line) =>
-      ['.runs__span', '.runs__start', '.bars__bar'].map((kind) => {
+      ['.runs__span', '.runs__start', '.bars__bar'].map((kind): Piece | null => {
         const node = line.querySelector<HTMLElement>(kind);
-        return node && { node, left: parseFloat(node.style.left || '0'), width: node.style.width ? parseFloat(node.style.width) : undefined };
+        if (!node) return null;
+        const [left, width] = [parseFloat(node.style.left || '0'), parseFloat(node.style.width || '0')];
+        const look = kind === '.bars__bar' ? 'bar' : kind === '.runs__start' || node.matches('.runs__span--empty') ? 'dot' : 'part';
+        if (look === 'part') Object.assign(node.style, { left: '0', width: '100%', clipPath: part(left, left + width) });
+        return { node, left, width, look };
       })
     )
   );
   const spoken = status();
+  /** How wide a line is, for the pieces that are moved in pixels */
+  let across = 0;
+  const line = figure.querySelector<HTMLElement>('.runs__line, .bars__line');
+  if (line) onResize([line], () => (across = line.offsetWidth));
   // One traveller for every line and kind. It carries its place and speed over from state to state.
-  const travellers = new Map<string, { node: HTMLElement; left: Glide; width: Glide }>();
+  type Traveller = { piece: Piece; left: Glide; width: Glide };
+  const travellers = new Map<string, Traveller>();
+  function put({ piece: { node, left, width, look }, ...now }: Traveller) {
+    const [at, wide] = [now.left.get(), Math.max(now.width.get(), 0)];
+    if (look === 'part') node.style.clipPath = part(at, at + wide);
+    else node.style.transform = `translateX(${((at - left) / 100) * across}px)${look === 'bar' && width ? ` scaleX(${wide / width})` : ''}`;
+  }
   let current = -1;
 
   function show(index: number) {
@@ -209,19 +238,19 @@ function states(figure: HTMLElement) {
         const key = `${at} ${kind}`;
         const known = travellers.get(key);
         if (!piece) return void travellers.delete(key);
-        const { node, left, width = 0 } = piece;
+        const { node, left, width } = piece;
         if (!known) {
-          const traveller = { node } as { node: HTMLElement; left: Glide; width: Glide };
-          traveller.left = glide(left, (value) => (traveller.node.style.left = `${value}%`));
-          traveller.width = glide(width, (value) => (traveller.node.style.width = piece.width === undefined ? '' : `${Math.max(value, 0)}%`));
+          const traveller = { piece } as Traveller;
+          const write = together(() => traveller.width && put(traveller));
+          traveller.left = glide(left, write);
+          traveller.width = glide(width, write);
           travellers.set(key, traveller);
-          if (from) play(node, { opacity: [0, 1] });
+          if (from) play(node, { opacity: [0.35, 1] });
           return;
         }
-        known.node = node;
+        known.piece = piece;
         // Stand where the last one stood before anything is painted.
-        node.style.left = `${known.left.get()}%`;
-        if (piece.width !== undefined) node.style.width = `${Math.max(known.width.get(), 0)}%`;
+        put(known);
         // A run starts after its days, and so does its dot.
         const delay = kind === 1 ? 0.05 : 0;
         known.left.to(left, MOVE, { delay });
@@ -260,7 +289,9 @@ function clock(figure: HTMLElement) {
     const span = line.querySelector<HTMLElement>('.runs__span');
     const dot = line.querySelector<HTMLElement>('.runs__start')!;
     const from = parseFloat(span?.style.left ?? '0');
-    return { label: line.previousElementSibling?.textContent, word, span, dot, from, to: from + parseFloat(span?.style.width ?? '0'), starts: parseFloat(dot.style.left), on: true };
+    const to = from + parseFloat(span?.style.width ?? '0');
+    if (span) Object.assign(span.style, { left: '0', width: '100%' });
+    return { label: line.previousElementSibling?.textContent, word, span, dot, from, to, starts: parseFloat(dot.style.left), on: true, upTo: -1, said: '' };
   });
 
   let ready = false;
@@ -274,17 +305,20 @@ function clock(figure: HTMLElement) {
     move(now) {
       const place = (now / days.length) * 100;
       for (const row of rows) {
-        if (row.span) row.span.style.width = `${Math.max(0, Math.min(place, row.to) - row.from)}%`;
+        const upTo = Math.max(row.from, Math.min(place, row.to));
+        if (row.span && upTo !== row.upTo) row.span.style.clipPath = part(row.from, (row.upTo = upTo));
         const on = place >= row.starts - 0.01;
         if (on !== row.on) {
           row.on = on;
           row.dot.style.visibility = on ? 'visible' : 'hidden';
           if (on && ready) {
-            play(row.dot, { scale: [0.3, 1] }, { ...MOVE, bounce: 0.5 });
+            play(row.dot, { scale: [0.3, 1] }, THROW);
             ripple(row.dot);
           }
         }
         const word = on ? '실행' : place > row.from ? '쌓이는 중' : '시작 전';
+        if (word === row.said) continue;
+        row.said = word;
         if (ready) swap(row.word, word);
         else row.word.textContent = word;
       }
@@ -318,26 +352,33 @@ function ripple(dot: HTMLElement) {
   if (still.matches) return;
   const ring = make('span', 'ripple');
   dot.append(ring);
-  play(ring, { scale: [1, 3.2], opacity: [0.45, 0] }, { type: 'keyframes', duration: 0.6, ease: 'easeOut' }, { done: () => ring.remove() });
+  play(ring, { scale: [1, 3.2], opacity: [0.45, 0] }, eased(0.6), { done: () => ring.remove() });
 }
 
 /** Still bars share one scale of time, so they fill from left to right together, once, when they come into view. */
 function bars(figure: HTMLElement) {
+  if (still.matches || !('IntersectionObserver' in window)) return;
   const lines = Array.from(figure.querySelectorAll<HTMLElement>('.bars__line'));
-  if (still.matches || !('IntersectionObserver' in window) || figure.getBoundingClientRect().top < window.innerHeight) return;
-  const reach = glide(0, (part) => {
+  const reach = glide(100, (part) => {
     for (const line of lines) line.style.clipPath = part < 100 ? `inset(-1rem ${100 - part}% -1rem 0)` : '';
   });
-  seen(figure, 0.35, () => reach.to(100, { type: 'keyframes', duration: 0.9, ease: 'easeInOut' }));
+  const first = new IntersectionObserver(([{ isIntersecting, boundingClientRect }]) => {
+    first.disconnect();
+    // Only what is still to come. What is on screen, or above it, stays whole.
+    if (isIntersecting || boundingClientRect.top < 0) return;
+    reach.jump(0);
+    seen(figure, 0.35, () => reach.to(100, eased(0.7, easeInOut)));
+  });
+  first.observe(figure);
 }
 
 const kinds: Record<string, ((figure: HTMLElement) => void) | undefined> = { steps, timeline, bars, chart, quiz, flow };
 
-for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
+async function bringToLife(figure: HTMLElement) {
   const { visual = '', widget, control, clock: hasClock } = figure.dataset;
-  const start = widget ? widgets[`../widgets/${widget}.ts`] : control ? states : hasClock ? clock : kinds[visual];
   // One broken picture leaves the others, and its own words, as they are.
   try {
+    const start = widget ? await widgets[`../widgets/${widget}.ts`]?.() : control ? states : hasClock ? clock : kinds[visual];
     if (start) figure.classList.add('is-live');
     start?.(figure);
   } catch (error) {
@@ -345,3 +386,12 @@ for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
     console.error(error);
   }
 }
+
+/** One at a time, from the top. Between two of them the browser gets to paint and to answer the reader. */
+async function bringAllToLife() {
+  for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
+    await bringToLife(figure);
+    await new Promise((next) => setTimeout(next));
+  }
+}
+void bringAllToLife();

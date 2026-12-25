@@ -1,6 +1,6 @@
 // Which runs a schedule makes. The rules are checked against next_dagrun_info() of Airflow 2.11.2 and 3.4.1.
 import { choicesFor, code, make, scrubFor, status } from '../scripts/controls';
-import { REST, glide, swap, type Glide } from '../scripts/motion';
+import { clamp, eased, glide, swap, together, type Glide } from '../scripts/motion';
 
 export type Run = { from: number; to: number; starts: number };
 export type Setting = { cron: string; interval: boolean; catchup: boolean; on: number };
@@ -39,8 +39,12 @@ type Row = {
   from: Glide;
   to: Glide;
   starts: Glide;
-  size: Glide;
+  /** Which line it stands on, counted from the top */
+  place: Glide;
+  look: Glide;
 };
+/** How tall a row is, in rem */
+const ROW = 1.75;
 
 export default function schedule(figure: HTMLElement) {
   const setting: Setting = { cron: '@daily', interval: true, catchup: false, on: 5 };
@@ -53,11 +57,12 @@ export default function schedule(figure: HTMLElement) {
 
   const sample = make('pre', 'lab__code');
   const rows = make('div', 'lab__runs');
+  const below = make('div', 'lab__below');
   const detail = make('dl', 'values');
   const note = make('p', 'bars__note');
   const spoken = status();
   const drawn = new Map<number, Row>();
-  const percent = (at: number) => `${((at - 1) / LAST) * 100}%`;
+  const percent = (at: number) => ((at - 1) / LAST) * 100;
 
   const values = ['실행 시작', 'data_interval_start', 'data_interval_end', '{{ ds }}'].map((name, index) => {
     const term = make('dt');
@@ -67,35 +72,38 @@ export default function schedule(figure: HTMLElement) {
     return value;
   });
 
-  function rowOf(run: Run, first: boolean): Row {
+  function rowOf(run: Run, index: number, first: boolean): Row {
     const node = make('button', 'lab__run');
     node.type = 'button';
     const line = make('span', 'runs__line');
     const span = make('span', 'runs__span');
-    const dot = make('span', 'runs__start');
-    line.append(...Array.from({ length: LAST }, () => make('i')), span, dot);
+    // As wide as the line, so a share of itself is a share of the line.
+    const rail = make('span', 'lab__rail');
+    rail.append(make('span', 'runs__start'));
+    line.append(...Array.from({ length: LAST }, () => make('i')), span, rail);
     node.append(line);
     node.addEventListener('click', () => {
       pressed = run.to;
       draw();
     });
     let ready = false;
-    const edges = () => {
-      span.style.left = percent(from.get());
-      span.style.width = `${(Math.max(to.get() - from.get(), 0) / LAST) * 100}%`;
-    };
+    const edges = together(() => {
+      if (ready) span.style.clipPath = `inset(0 ${100 - percent(Math.max(to.get(), from.get()))}% 0 ${percent(from.get())}% round 1rem)`;
+    });
     // A new run grows back from the end of its days.
-    const from = glide(first ? run.from : run.to, () => ready && edges(), REST);
-    const to = glide(run.to, () => ready && edges(), REST);
-    const starts = glide(run.starts, (value) => (dot.style.left = percent(value)));
-    const size = glide(first ? 1 : 0, (value) => {
-      node.style.height = `${Math.max(value, 0) * 1.75}rem`;
-      node.style.opacity = `${Math.min(Math.max(value, 0), 1)}`;
-    }, REST);
+    const from = glide(first ? run.from : run.to, edges);
+    const to = glide(run.to, edges);
+    const starts = glide(run.starts, (value) => (rail.style.transform = `translateX(${percent(value)}%)`));
+    const place = glide(index, (value) => (node.style.transform = `translateY(${value * ROW}rem)`));
+    const look = glide(first ? 1 : 0.35, (value) => (node.style.opacity = value < 1 ? `${clamp(value, 0, 1)}` : ''));
     ready = true;
     edges();
-    return { node, span, from, to, starts, size };
+    return { node, span, from, to, starts, place, look };
   }
+
+  // What comes under the rows. The page is laid out once, and this slides from where it was to where it is now.
+  let count = 0;
+  const under = glide(0, (value) => (below.style.transform = value ? `translateY(${value * ROW}rem)` : ''));
 
   function draw(speak = true, first = false) {
     const { cron, interval, catchup, on } = setting;
@@ -120,18 +128,19 @@ export default function schedule(figure: HTMLElement) {
       if (keep.has(to)) continue;
       drawn.delete(to);
       row.node.disabled = true;
-      row.size.to(0, REST, { done: () => row.node.remove() });
+      row.look.to(0, eased(0.14), { done: () => row.node.remove() });
     }
     runs.forEach((run, index) => {
       let row = drawn.get(run.to);
       if (!row) {
-        row = rowOf(run, first);
+        row = rowOf(run, index, first);
         drawn.set(run.to, row);
       }
       // Stay in order among the rows that are on their way out.
       const after = runs.slice(index + 1).map(({ to }) => drawn.get(to)?.node).find((node) => node?.isConnected);
       if (!row.node.isConnected) rows.insertBefore(row.node, after ?? null);
-      row.size.to(1);
+      row.place.to(index);
+      row.look.to(1);
       row.from.to(run.from);
       row.to.to(run.to);
       row.starts.to(run.starts);
@@ -139,6 +148,15 @@ export default function schedule(figure: HTMLElement) {
       row.node.setAttribute('aria-pressed', String(run.to === picked));
       row.node.setAttribute('aria-label', `${index + 1}번째 실행, ${when(run.starts)} 시작`);
     });
+
+    if (runs.length !== count) {
+      rows.style.height = `${runs.length * ROW}rem`;
+      if (!first) {
+        under.jump(under.get() + count - runs.length);
+        under.to(0);
+      }
+      count = runs.length;
+    }
 
     const run = runs.find(({ to }) => to === picked);
     const texts = run ? [when(run.starts), when(run.from), when(run.to), ds(run.from)] : ['', '', '', ''];
@@ -188,7 +206,8 @@ export default function schedule(figure: HTMLElement) {
   const chosen = make('div', 'lab__detail');
   chosen.append(detail, note);
   const result = make('div', 'lab__result');
-  result.append(picture, key, chosen);
+  below.append(key, chosen);
+  result.append(picture, below);
   figure.append(controls, sample, result, spoken);
   draw(false, true);
   // The line stands at ten in the morning, so the track of the handle starts ten hours in.

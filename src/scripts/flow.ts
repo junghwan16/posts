@@ -1,5 +1,5 @@
 import { button, draw as shape, make, onResize, status } from './controls';
-import { MOVE, play, still, swap } from './motion';
+import { easeInOut, eased, evenly, play, still, swap } from './motion';
 
 /** How long a line takes to reach the next task, in ms */
 const LINE = 380;
@@ -52,7 +52,6 @@ export function flow(figure: HTMLElement) {
       if (failing.has(task.name)) failing.delete(task.name);
       else failing.add(task.name);
       reset();
-      play(node, { scale: [0.97, 1] }, { ...MOVE, bounce: 0.45 });
     });
     return task;
   });
@@ -82,15 +81,12 @@ export function flow(figure: HTMLElement) {
         task.look = look;
         node.dataset.look = look;
         icon.setAttribute('d', ICONS[look]);
-        if (look === 'done' || look === 'lost') play(icon, { draw: [0, 1] }, { type: 'keyframes', duration: 0.26, ease: 'easeOut' });
-        if (look === 'lost') play(node, { x: [0, -5, 4, -2, 0] }, { type: 'keyframes', duration: 0.32, ease: 'easeOut' });
+        if (look === 'done' || look === 'lost') play(icon, { draw: [0, 1] }, eased(0.24));
+        if (look === 'lost') play(node, { x: [0, -5, 4, -2, 0] }, evenly(0.28));
       }
       swap(word, planned ? '실패할 예정' : state);
       const times = ran ? `${ran}번` : '';
-      if (count.textContent !== times) {
-        count.textContent = times;
-        if (times) play(count, { scale: [1.35, 1] }, MOVE);
-      }
+      swap(count, times);
       node.setAttribute('aria-label', `${name}, ${planned ? '실패할 예정' : state}${ran ? `, ${ran}번 돎` : ''}. 누르면 ${failing.has(name) ? '성공하게' : '실패하게'} 바꾼다`);
       node.setAttribute('aria-disabled', String(run !== 0));
     }
@@ -99,7 +95,7 @@ export function flow(figure: HTMLElement) {
       if (on === edge.on) continue;
       edge.on = on;
       edge.flow.style.opacity = on ? '1' : '0';
-      if (on) play(edge.flow, { draw: [0, 1] }, { type: 'keyframes', duration: LINE / 1000, ease: 'easeInOut' });
+      if (on) play(edge.flow, { draw: [0, 1] }, eased(LINE / 1000, easeInOut));
     }
     const stuck = tasks.some(({ state }) => state === '실패');
     all.setAttribute('aria-disabled', String(run !== 0));
@@ -152,7 +148,6 @@ export function flow(figure: HTMLElement) {
         : `모두 성공했다. ${tasks.map(({ name, ran }) => `${name} ${ran}번`).join(', ')}.`
     );
     draw();
-    if (lost.length) play(again, { scale: [1, 1.04, 1] }, { type: 'keyframes', duration: 0.4, ease: 'easeInOut' });
   }
 
   all.addEventListener('click', () => {
@@ -189,6 +184,5 @@ export function flow(figure: HTMLElement) {
   };
   figure.append(bar, said, spoken);
   reset();
-  connect();
   onResize([list, ...tasks.map(({ node }) => node)], connect);
 }

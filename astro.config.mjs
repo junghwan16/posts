@@ -1,6 +1,8 @@
 import { defineConfig } from 'astro/config';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
+import fonts from './src/build/fonts.mjs';
+import { frameCode } from './src/markdown/code.mjs';
 import { stopOnBroken } from './src/markdown/broken.mjs';
 import { failOnBrokenMath, math, plainMathInHeadings } from './src/markdown/math.mjs';
 import { drawMermaid } from './src/markdown/mermaid.mjs';
@@ -30,7 +32,11 @@ function wrapTables() {
 export default defineConfig({
   site: 'https://junghwan16.github.io',
   base: '/posts',
-  integrations: [stopOnBroken],
+  build: {
+    // One small file to read before the first words show, instead of one that asks for another.
+    inlineStylesheets: 'always',
+  },
+  integrations: [stopOnBroken, fonts()],
   markdown: {
     remarkRehype: {
       footnoteLabel: '각주',
@@ -40,6 +46,7 @@ export default defineConfig({
     rehypePlugins: [
       rehypeRaw,
       wrapTables,
+      frameCode,
       drawMermaid,
       [rehypeKatex, { strict: 'ignore' }],
       failOnBrokenMath,
