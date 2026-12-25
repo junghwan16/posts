@@ -311,11 +311,14 @@
   height: 0.5rem;
   border-radius: 1rem;
   /* What is over by now is darker. --over comes with the handle. */
+  --past: var(--secondary);
   --rest: var(--line-strong);
-  background: linear-gradient(to right, var(--secondary) var(--over, 0%), var(--rest) var(--over, 0%));
+  background: linear-gradient(to right, var(--past) var(--over, 0%), var(--rest) var(--over, 0%));
 }
 
+/* Still paler than the others once it is over */
 .visual .bar--other {
+  --past: var(--line-strong);
   --rest: var(--line);
 }
 
