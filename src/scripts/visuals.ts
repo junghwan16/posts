@@ -1,5 +1,6 @@
 // Controls for the blocks drawn by src/markdown/visuals.mjs. The words are already on the page.
-import { button, choicesFor, sliderFor, status, still } from './controls';
+import { animate } from 'motion';
+import { SOFT, SPRING, button, choicesFor, glide, make, play, playButton, scrubFor, status, still, swap } from './controls';
 import { chart } from './chart';
 import { flow } from './flow';
 import { quiz } from './quiz';
@@ -11,172 +12,233 @@ function steps(figure: HTMLElement) {
   const scenes = Array.from(figure.querySelectorAll<HTMLElement>('.scene'));
   const titleOf = (scene: HTMLElement) => scene.querySelector('.scene__title')?.textContent?.trim() ?? '';
   const textOf = (scene: HTMLElement) => scene.querySelector('.scene__text')?.textContent ?? '';
+  const last = scenes.length - 1;
   let current = 0;
-  let timer = 0;
+  let playing: { stop: () => void } | undefined;
 
-  const play = button('visual__play', '재생');
+  const toggle = playButton(() => {
+    if (playing) return stop();
+    if (current === last) show(0);
+    playOn();
+  });
   const back = button('visual__turn', '←', '이전 장면');
   const next = button('visual__turn', '→', '다음 장면');
-  const dots = scenes.map((scene, index) => button('visual__dot', String(index + 1), `장면 ${titleOf(scene)}`));
-  const bar = document.createElement('div');
-  bar.className = 'visual__bar';
-  bar.append(back, ...dots, next, play);
+  const dots = scenes.map((scene) => {
+    const dot = button('visual__dot', '', `장면 ${titleOf(scene)}`);
+    const track = make('span', 'visual__track');
+    const fill = make('span', 'visual__fill');
+    track.append(fill);
+    dot.append(track);
+    return { dot, fill, amount: glide(0, (value) => (fill.style.width = `${Math.min(Math.max(value, 0), 1) * 100}%`), SOFT) };
+  });
+  const bar = make('div', 'visual__bar');
+  bar.append(back, ...dots.map(({ dot }) => dot), next, toggle.node);
   // Read out by screen readers when the scene changes.
   const spoken = status();
 
   function draw() {
-    const last = scenes.length - 1;
-    scenes.forEach((scene, index) => scene.classList.toggle('is-on', index === current));
-    dots.forEach((dot, index) => dot.setAttribute('aria-current', index === current ? 'step' : 'false'));
+    dots.forEach(({ dot }, index) => dot.setAttribute('aria-current', index === current ? 'step' : 'false'));
     back.setAttribute('aria-disabled', String(current === 0));
     next.setAttribute('aria-disabled', String(current === last));
-    play.textContent = timer ? '멈춤' : current === last ? '처음부터' : '재생';
+    toggle.show(playing ? '멈춤' : current === last ? '처음부터' : '재생');
   }
 
   function show(index: number) {
-    if (index >= 0 && index < scenes.length && index !== current) {
-      current = index;
-      spoken.textContent = `${titleOf(scenes[index])}. ${textOf(scenes[index])}`;
+    if (index < 0 || index > last) return;
+    const way = Math.sign(index - current);
+    const [from, to] = [scenes[current], scenes[index]];
+    current = index;
+    dots.forEach(({ amount }, at) => amount.to(at <= index ? 1 : 0));
+    if (way) {
+      from.classList.remove('is-on');
+      to.classList.add('is-on');
+      play(from, { opacity: [1, 0], x: [0, -18 * way] }, { duration: 0.18, ease: 'easeIn' });
+      play(to, { opacity: [0, 1], x: [26 * way, 0] }, { ...SOFT, delay: 0.08 });
+      // What changed since the scene before comes last.
+      to.querySelectorAll('.value.is-changed, .pieces').forEach((value, at) => {
+        play(value, { opacity: [0, 1], y: [8, 0] }, { ...SPRING, delay: 0.22 + at * 0.07 });
+      });
+      spoken.textContent = `${titleOf(to)}. ${textOf(to)}`;
     }
     draw();
   }
 
   function stop() {
-    window.clearTimeout(timer);
-    timer = 0;
+    playing?.stop();
+    playing = undefined;
+    dots[current].amount.to(1);
+    draw();
   }
 
-  function go(index: number) {
+  /** Longer scenes stay up longer, and the bar of the scene shows how much is left. */
+  function playOn() {
+    const { amount } = dots[current];
+    amount.jump(0);
+    const wait = 1.5 + textOf(scenes[current]).length * 0.045;
+    const filling = still.matches ? undefined : animate(amount.value, 1, { duration: wait, ease: 'linear' });
+    const timer = window.setTimeout(() => {
+      playing = undefined;
+      show(current + 1);
+      if (current < last) playOn();
+    }, wait * 1000);
+    playing = {
+      stop() {
+        window.clearTimeout(timer);
+        filling?.stop();
+      },
+    };
+    draw();
+  }
+
+  const go = (index: number) => {
     stop();
     show(index);
-  }
-
-  function playOn() {
-    // Longer scenes stay up longer.
-    timer = window.setTimeout(() => {
-      timer = 0;
-      show(current + 1);
-      if (current === scenes.length - 1) return;
-      playOn();
-      draw();
-    }, 1400 + textOf(scenes[current]).length * 45);
-  }
-
-  play.addEventListener('click', () => {
-    if (timer) {
-      stop();
-    } else {
-      if (current === scenes.length - 1) show(0);
-      playOn();
-    }
-    draw();
-  });
+  };
   back.addEventListener('click', () => go(current - 1));
   next.addEventListener('click', () => go(current + 1));
-  dots.forEach((dot, index) => dot.addEventListener('click', () => go(index)));
+  dots.forEach(({ dot }, index) => dot.addEventListener('click', () => go(index)));
   bar.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const targets: Record<string, number> = {
-      ArrowLeft: current - 1,
-      ArrowRight: current + 1,
-      Home: 0,
-      End: scenes.length - 1,
-    };
+    const targets: Record<string, number> = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: last };
     if (!(event.key in targets)) return;
     event.preventDefault();
     go(targets[event.key]);
-    dots[current].focus();
+    dots[current].dot.focus();
   });
 
   figure.append(bar, spoken);
+  scenes[0].classList.add('is-on');
+  dots[0].amount.jump(1);
   draw();
 }
 
 function timeline(figure: HTMLElement) {
-  const { length = '1', unit = '', handle = '', start = '0' } = figure.dataset;
+  const { unit = '', handle = '', start = '0' } = figure.dataset;
+  const length = Number(figure.dataset.length ?? 1);
   const results = Array.from(figure.querySelectorAll<HTMLElement>('.result'));
-  const cuts = Array.from(figure.querySelectorAll('.track__line'), (line) => {
-    const cut = document.createElement('span');
-    cut.className = 'cut';
+  const lines = Array.from(figure.querySelectorAll<HTMLElement>('.track__line'));
+  const cuts = lines.map((line) => {
+    const cut = make('span', 'cut');
     line.append(cut);
     return cut;
   });
-  const { slider, time, range } = sliderFor(handle, Number(length), 0.5, Number(start));
+  const marks = Array.from(figure.querySelectorAll<HTMLElement>('.mark'), (mark) => ({ mark, at: (parseFloat(mark.style.left) / 100) * length }));
+  const frame = make('div', 'tracks');
+  const tracks = figure.querySelectorAll('.track');
+  tracks[0].before(make('p', 'control__name', handle), frame);
+  frame.append(...tracks);
 
-  function draw() {
-    const now = Number(range.value);
-    const shown = results.filter((result) => {
-      const [from, to] = [Number(result.dataset.from), Number(result.dataset.to)];
-      const on = now >= from && (now < to || (now === to && to === Number(length)));
-      result.classList.toggle('is-on', on);
-      return on;
-    });
-    for (const cut of cuts) cut.style.left = `${(now / Number(length)) * 100}%`;
-    time.textContent = `${now}${unit}`;
-    const spoken = shown.map((result) => {
-      const track = result.closest('.track')?.querySelector('.track__title')?.textContent;
-      return `${track}: ${result.querySelector('.stamp')?.textContent}`;
-    });
-    range.setAttribute('aria-valuetext', `${now}${unit}. ${spoken.join(', ')}`);
-  }
-
-  range.addEventListener('input', draw);
-  figure.querySelector('.track')?.before(slider);
-  draw();
+  scrubFor({
+    name: handle,
+    max: length,
+    step: 0.5,
+    value: Number(start),
+    frame,
+    track: lines[0],
+    line: false,
+    move(at) {
+      for (const cut of cuts) cut.style.left = `${(at / length) * 100}%`;
+      for (const { mark, at: when } of marks) {
+        const passed = at >= when;
+        if (passed === mark.classList.contains('is-passed')) continue;
+        mark.classList.toggle('is-passed', passed);
+      }
+      return `${Math.round(at * 2) / 2}${unit}`;
+    },
+    settle(now, first) {
+      const shown = results.filter((result) => {
+        const [from, to] = [Number(result.dataset.from), Number(result.dataset.to)];
+        const on = now >= from && (now < to || (now === to && to === length));
+        if (on !== result.classList.contains('is-on')) {
+          result.classList.toggle('is-on', on);
+          if (on && !first) play(result, { opacity: [0, 1], y: [6, 0] }, SOFT);
+        }
+        return on;
+      });
+      const spoken = shown.map((result) => {
+        const track = result.closest('.track')?.querySelector('.track__title')?.textContent;
+        return `${track}: ${result.querySelector('.stamp')?.textContent}`;
+      });
+      return `${now}${unit}. ${spoken.join(', ')}`;
+    },
+  });
 }
 
-/** Shows one state at a time. Bars and dots glide from where they stood in the state before. */
+type Place = { left: number; width: number };
+
+/** Shows one state at a time. Bars and dots spring from wherever they are to where the state has them. */
 function states(figure: HTMLElement) {
-  const { control, name = '' } = figure.dataset;
+  const { name = '' } = figure.dataset;
   const all = Array.from(figure.querySelectorAll<HTMLElement>('.state'));
   const nameOf = (state: HTMLElement) => state.querySelector<HTMLElement>('.state__name')!;
-  const pieces = all.map((state) => Array.from(state.querySelectorAll<HTMLElement>('.runs__line, .bars__line')));
+  const kinds = ['.runs__span', '.runs__start', '.bars__bar'];
+  const pieces = all.map((state) =>
+    Array.from(state.querySelectorAll<HTMLElement>('.runs__line, .bars__line'), (line) =>
+      kinds.map((kind) => {
+        const node = line.querySelector<HTMLElement>(kind);
+        return node && { node, home: { left: parseFloat(node.style.left || '0'), width: parseFloat(node.style.width || '0') }, sized: node.style.width !== '' };
+      })
+    )
+  );
   const spoken = status();
+  // Where every piece stands right now, by line and kind.
+  const standing = new Map<string, Place>();
+  let moving: { stop: () => void }[] = [];
   let current = 0;
 
-  function glide(from: number, to: number) {
-    if (still.matches) return;
-    pieces[to].forEach((line, index) => {
-      for (const kind of ['.runs__span', '.runs__start', '.bars__bar']) {
-        const [before, after] = [pieces[from][index], line].map((one) => one?.querySelector<HTMLElement>(kind));
-        if (!after) continue;
-        const place = ({ style: { left, width } }: HTMLElement) => (width ? { left, width } : { left });
-        const start = before ? place(before) : { opacity: 0 };
-        const end = before ? place(after) : { opacity: 1 };
-        after.animate([start, end], { duration: 320, easing: 'ease' });
-      }
-    });
-  }
-
-  function show(index: number, speak = true) {
-    if (index !== current) glide(current, index);
+  function show(index: number) {
+    const [from, to] = [all[current], all[index]];
+    const first = index === current;
     current = index;
+    for (const one of moving) one.stop();
+    moving = [];
     all.forEach((state, at) => state.classList.toggle('is-on', at === index));
-    const notes = Array.from(all[index].querySelectorAll('.bars__note, .bars__text, .bars__value'), (note) => note.textContent);
-    if (speak) spoken.textContent = notes.join(' ');
+    pieces[index].forEach((line, at) =>
+      line.forEach((piece, kind) => {
+        const key = `${at} ${kind}`;
+        const start = standing.get(key);
+        if (!piece) return void standing.delete(key);
+        const { node, home, sized } = piece;
+        const write = ({ left, width }: Place) => {
+          node.style.left = `${left}%`;
+          if (sized) node.style.width = `${Math.max(width, 0)}%`;
+          standing.set(key, { left, width });
+        };
+        if (first || still.matches) return write(home);
+        if (!start) {
+          write(home);
+          play(node, { opacity: [0, 1] }, { duration: 0.3 });
+          return;
+        }
+        // The dot sets off a moment after its days.
+        const delay = kinds[kind] === '.runs__start' ? 0.06 : 0;
+        write(start);
+        moving.push(
+          animate(0, 1, {
+            ...SPRING,
+            delay,
+            onUpdate: (part) => write({ left: start.left + (home.left - start.left) * part, width: start.width + (home.width - start.width) * part }),
+          })
+        );
+      })
+    );
+    if (first) return;
+    const words = (state: HTMLElement) => Array.from(state.querySelectorAll<HTMLElement>('.bars__note, .bars__text, .bars__value'));
+    const before = words(from).map((note) => note.textContent);
+    words(to).forEach((note, at) => {
+      if (note.textContent !== before[at]) play(note, { opacity: [0, 1], y: [6, 0] }, { ...SOFT, delay: 0.1 });
+    });
+    spoken.textContent = words(to).map((note) => note.textContent).join(' ');
   }
 
-  if (control === 'slider') {
-    const { slider, time, range } = sliderFor(name, all.length - 1, 1, 0);
-    const draw = (speak = true) => {
-      const index = Number(range.value);
-      time.textContent = nameOf(all[index]).textContent;
-      range.setAttribute('aria-valuetext', time.textContent ?? '');
-      show(index, speak);
-    };
-    range.addEventListener('input', () => draw());
-    all[0].parentElement!.before(slider);
-    draw(false);
-  } else {
-    const words = all.map((state) => {
-      const label = document.createDocumentFragment();
-      label.append(...nameOf(state).cloneNode(true).childNodes);
-      return label;
-    });
-    const { title, group } = choicesFor(name, words, (index) => show(index));
-    all[0].parentElement!.before(title, group);
-    show(0, false);
-  }
+  const labels = all.map((state) => {
+    const label = document.createDocumentFragment();
+    label.append(...nameOf(state).cloneNode(true).childNodes);
+    return label;
+  });
+  const { group } = choicesFor(name, labels, show);
+  all[0].parentElement!.before(group);
+  show(0);
   figure.append(spoken);
 }
 
@@ -184,72 +246,75 @@ function states(figure: HTMLElement) {
 function clock(figure: HTMLElement) {
   const { clock: name = '', start = '0' } = figure.dataset;
   const days = (figure.dataset.days ?? '').split(',');
-  const { slider, time, range } = sliderFor(name, days.length, 0.25, Number(start));
-  const play = button('visual__play', '재생');
-  let playing = 0;
-  const rows = Array.from(figure.querySelectorAll<HTMLElement>('.runs__line'), (line) => {
-    const cut = document.createElement('span');
-    cut.className = 'cut';
-    line.append(cut);
-    const word = document.createElement('p');
-    word.className = 'bars__value';
+  const grid = figure.querySelector<HTMLElement>('.bars')!;
+  const columns = figure.querySelector<HTMLElement>('[style*="--columns"]')!;
+  columns.style.setProperty('--columns', `${columns.style.getPropertyValue('--columns')} 4.6em`);
+  const lines = Array.from(figure.querySelectorAll<HTMLElement>('.runs__line'));
+  const rows = lines.map((line) => {
+    const word = make('p', 'bars__value');
     line.after(word);
     const span = line.querySelector<HTMLElement>('.runs__span');
     const dot = line.querySelector<HTMLElement>('.runs__start')!;
     const from = parseFloat(span?.style.left ?? '0');
-    return { cut, word, span, dot, from, to: from + parseFloat(span?.style.width ?? '0') };
+    return { label: line.previousElementSibling?.textContent, word, span, dot, from, to: from + parseFloat(span?.style.width ?? '0'), starts: parseFloat(dot.style.left), on: true };
   });
-  figure.querySelector<HTMLElement>('[style*="--columns"]')!.style.setProperty(
-    '--columns',
-    `${figure.querySelector<HTMLElement>('[style*="--columns"]')!.style.getPropertyValue('--columns')} 4.6em`
-  );
 
-  function draw(now = Number(range.value)) {
-    const place = (now / days.length) * 100;
-    const day = Math.min(Math.floor(now), days.length - 1);
-    time.textContent = now === days.length ? `${days[day]} 24시` : `${days[day]} ${Math.floor((now - day) * 24)}시`;
-    const words = rows.map(({ cut, word, span, dot, from, to }) => {
-      cut.style.left = `${place}%`;
-      const starts = place >= parseFloat(dot.style.left);
-      dot.style.visibility = starts ? 'visible' : 'hidden';
-      if (span) span.style.width = `${Math.max(0, Math.min(place, to) - from)}%`;
-      word.textContent = starts ? '실행' : place > from ? '쌓이는 중' : '시작 전';
-      return `${word.previousElementSibling?.previousElementSibling?.textContent} ${word.textContent}`;
+  let ready = false;
+  const scrub = scrubFor({
+    name,
+    max: days.length,
+    step: 0.25,
+    value: Number(start),
+    frame: grid,
+    track: lines[0],
+    move(now) {
+      const place = (now / days.length) * 100;
+      for (const row of rows) {
+        if (row.span) row.span.style.width = `${Math.max(0, Math.min(place, row.to) - row.from)}%`;
+        const on = place >= row.starts - 0.01;
+        if (on !== row.on) {
+          row.on = on;
+          row.dot.style.visibility = on ? 'visible' : 'hidden';
+          if (on && ready) {
+            play(row.dot, { scale: [0.2, 1] }, { ...SPRING, bounce: 0.55 });
+            ripple(row.dot);
+          }
+        }
+        const word = on ? '실행' : place > row.from ? '쌓이는 중' : '시작 전';
+        if (ready) swap(row.word, word);
+        else row.word.textContent = word;
+      }
+      const day = Math.min(Math.floor(now), days.length - 1);
+      const hour = Math.floor((now - day) * 24 + 0.01);
+      return `${days[day]} ${hour}시`;
+    },
+    settle: (now) => {
+      const day = Math.min(Math.floor(now), days.length - 1);
+      return `${days[day]} ${(now - day) * 24}시. ${rows.map(({ label, to, from, starts }) => `${label} ${(now / days.length) * 100 >= starts ? '실행' : (now / days.length) * 100 > from && to > from ? '쌓이는 중' : '시작 전'}`).join(', ')}`;
+    },
+  });
+  ready = true;
+
+  let playing = false;
+  const toggle = playButton(() => {
+    if (playing) return scrub.stop();
+    playing = true;
+    toggle.show('멈춤');
+    scrub.run(days.length * 1.7, () => {
+      playing = false;
+      toggle.show(scrub.value() === days.length ? '처음부터' : '재생');
     });
-    range.setAttribute('aria-valuetext', `${time.textContent}. ${words.join(', ')}`);
-  }
-
-  function stop() {
-    cancelAnimationFrame(playing);
-    playing = 0;
-    play.textContent = Number(range.value) === days.length ? '처음부터' : '재생';
-  }
-
-  play.addEventListener('click', () => {
-    if (playing) return stop();
-    const from = Number(range.value) === days.length ? 0 : Number(range.value);
-    let began = 0;
-    const move = (at: number) => {
-      began ||= at;
-      const now = Math.min(from + (at - began) / 1800, days.length);
-      range.value = String(now);
-      draw(now);
-      if (now === days.length) return stop();
-      playing = requestAnimationFrame(move);
-    };
-    play.textContent = '멈춤';
-    playing = requestAnimationFrame(move);
   });
-  range.addEventListener('input', () => {
-    stop();
-    draw();
-  });
-  const top = document.createElement('div');
-  // The slider spans the days alone, so its thumb stands above the line.
-  top.className = 'clock';
-  top.append(slider, play);
-  figure.querySelector('.bars')!.before(top);
-  draw();
+  figure.classList.add('has-play');
+  figure.querySelector('.visual__title')!.after(toggle.node);
+}
+
+/** A ring that spreads from a dot. */
+function ripple(dot: HTMLElement) {
+  if (still.matches) return;
+  const ring = make('span', 'ripple');
+  dot.append(ring);
+  void play(ring, { scale: [1, 3.4], opacity: [0.5, 0] }, { duration: 0.7, ease: 'easeOut' })?.then(() => ring.remove());
 }
 
 const kinds: Record<string, (figure: HTMLElement) => void> = { steps, timeline, chart, quiz, flow };
@@ -259,9 +324,10 @@ for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
   const start = widget ? widgets[`../widgets/${widget}.ts`] : control ? states : hasClock ? clock : kinds[visual];
   // One broken picture leaves the others, and its own words, as they are.
   try {
+    if (start) figure.classList.add('is-live');
     start?.(figure);
-    figure.classList.add('is-live');
   } catch (error) {
+    figure.classList.remove('is-live');
     console.error(error);
   }
 }

@@ -1,43 +1,57 @@
-import { make, sliderFor } from './controls';
+import { clamp, make, play, scrubFor, seen } from './controls';
 
 type Series = { name: string; points: [number, number][] };
 
-/** Point at the picture, drag the slider or use the arrow keys: all move to the nearest point. */
+/** Drag along the picture. The dots ride on the lines, and the words give the nearest point. */
 export function chart(figure: HTMLElement) {
   const { x = '', xunit = '', y = '', yunit = '', top = '1' } = figure.dataset;
   const series: Series[] = JSON.parse(figure.dataset.points ?? '[]');
   const places = series[0].points.map(([at]) => at);
   const [first, last] = [places[0], places[places.length - 1]];
   const plot = figure.querySelector<HTMLElement>('.chart__plot')!;
+  const picture = plot.querySelector('svg')!;
+  // The same picture once more, darker, as far as the handle has come.
+  const past = picture.cloneNode(true) as SVGElement;
+  past.setAttribute('class', 'chart__past');
+  picture.after(past);
   const cut = make('span', 'chart__cut');
   const dots = series.map((_, index) => make('span', `chart__dot${index ? ' chart__dot--other' : ''}`));
   plot.append(cut, ...dots);
-  const { slider, time, range } = sliderFor(x, places.length - 1, 1, 0);
 
-  function draw(index: number) {
-    range.value = String(index);
-    const left = `${((places[index] - first) / (last - first)) * 100}%`;
-    cut.style.left = left;
-    const values = series.map(({ name, points }, at) => {
-      const value = points[index][1];
-      dots[at].style.left = left;
-      dots[at].style.top = `${100 - (value / Number(top)) * 100}%`;
-      return `${series.length > 1 ? name : y} ${value.toLocaleString('ko')}${yunit}`;
-    });
-    time.textContent = `${places[index]}${xunit}, ${values.join(', ')}`;
-    range.setAttribute('aria-valuetext', time.textContent);
-  }
-
-  const point = (event: PointerEvent) => {
-    const box = plot.getBoundingClientRect();
-    if (box.width === 0) return;
-    const at = first + ((event.clientX - box.left) / box.width) * (last - first);
-    const near = places.reduce((best, place, index) => (Math.abs(place - at) < Math.abs(places[best] - at) ? index : best), 0);
-    draw(near);
+  /** Between two points, on the line that joins them. */
+  const heightAt = (points: [number, number][], at: number) => {
+    const after = clamp(points.findIndex(([place]) => place >= at), 1, points.length - 1);
+    const [[x1, y1], [x2, y2]] = [points[after - 1], points[after]];
+    return y1 + ((y2 - y1) * (at - x1)) / (x2 - x1);
   };
-  plot.addEventListener('pointermove', point);
-  plot.addEventListener('pointerdown', point);
-  range.addEventListener('input', () => draw(Number(range.value)));
-  figure.querySelector('.chart')!.before(slider);
-  draw(0);
+  const near = (at: number) => places.reduce((best, place, index) => (Math.abs(place - at) < Math.abs(places[best] - at) ? index : best), 0);
+  const wordsAt = (index: number) => {
+    const values = series.map(({ name, points }) => `${series.length > 1 ? `${name} ` : ''}${points[index][1].toLocaleString('ko')}${yunit}`);
+    return `${places[index]}${xunit}, ${values.join(', ')}`;
+  };
+
+  // Steps are the points themselves when they are evenly apart, and a hundredth of the way otherwise.
+  const gap = places[1] - places[0];
+  const even = places.every((place, index) => index === 0 || Math.abs(place - places[index - 1] - gap) < 1e-9);
+  scrubFor({
+    name: x,
+    max: last - first,
+    step: even ? gap : (last - first) / 100,
+    value: 0,
+    frame: figure.querySelector<HTMLElement>('.chart')!,
+    track: plot,
+    line: false,
+    move(at) {
+      const left = (at / (last - first)) * 100;
+      cut.style.left = `${left}%`;
+      past.style.clipPath = `inset(-10px ${100 - left}% -10px -10px)`;
+      dots.forEach((dot, index) => {
+        dot.style.left = `${left}%`;
+        dot.style.top = `${100 - (heightAt(series[index].points, first + at) / Number(top)) * 100}%`;
+      });
+      return wordsAt(near(first + at));
+    },
+    settle: (at) => `${y} ${wordsAt(near(first + at))}`,
+  });
+  seen(plot, () => play(picture, { clipPath: ['inset(-10px 100% -10px -10px)', 'inset(-10px -10px -10px -10px)'] }, { duration: 0.9, ease: 'easeInOut' }));
 }
