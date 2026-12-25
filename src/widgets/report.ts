@@ -1,5 +1,6 @@
 // The report of the Airflow post, to break and to mend by running Saturday's run again.
-import { COUNT, SOFT, SPRING, button, choicesFor, glide, make, onResize, play, status, still, swap } from '../scripts/controls';
+import { button, choicesFor, make, onResize, status } from '../scripts/controls';
+import { COUNT, MOVE, REST, glide, play, still, swap, type Glide } from '../scripts/motion';
 
 const DAYS = [
   { name: '토요일', seen: 1200 },
@@ -21,7 +22,7 @@ export function rerun(report: Report, today: number, byInterval: boolean, replac
 const sum = (rows: number[]) => rows.reduce((total, row) => total + row, 0);
 
 
-type Block = { node: HTMLElement; size: number; left: ReturnType<typeof glide>; width: ReturnType<typeof glide> };
+type Block = { node: HTMLElement; size: number; left: Glide; width: Glide };
 
 export default function reportWidget(figure: HTMLElement) {
   let today = 2;
@@ -54,13 +55,13 @@ export default function reportWidget(figure: HTMLElement) {
   const scale = glide(MOST, (value) => {
     most = value;
     place();
-  }, SOFT);
+  }, REST);
   function place() {
     lines.forEach(({ mark, blocks }, day) => {
       mark.style.left = `${(DAYS[day].seen / most) * 100}%`;
       for (const { node, left, width } of blocks) {
-        node.style.left = `${(left.value.get() / most) * 100}%`;
-        node.style.width = `${(Math.max(width.value.get(), 0) / most) * 100}%`;
+        node.style.left = `${(left.get() / most) * 100}%`;
+        node.style.width = `${(Math.max(width.get(), 0) / most) * 100}%`;
       }
     });
   }
@@ -72,15 +73,14 @@ export default function reportWidget(figure: HTMLElement) {
     // It flies in from the right and lands against the ones before it.
     if (arrives && !still.matches) {
       block.left.jump(from + most * 0.4);
-      block.left.to(from, { ...SPRING, visualDuration: 0.42, bounce: 0.28 });
-      play(node, { opacity: [0, 1] }, { duration: 0.2 });
+      block.left.to(from, { ...MOVE, visualDuration: 0.36, bounce: 0.24 });
+      play(node, { opacity: [0, 1] }, { type: 'keyframes', duration: 0.12, ease: 'easeOut' });
     }
     return block;
   }
   function drop({ node }: Block) {
-    const leaving = play(node, { opacity: 0, y: 14 }, { duration: 0.22, ease: 'easeIn' });
-    if (leaving) void leaving.then(() => node.remove());
-    else node.remove();
+    // Gone before the next one lands.
+    play(node, { opacity: [1, 0], y: [0, 10] }, { type: 'keyframes', duration: 0.16, ease: 'easeOut' }, { done: () => node.remove() });
   }
 
   const target = () => (byInterval ? 0 : today - 1);
@@ -100,7 +100,8 @@ export default function reportWidget(figure: HTMLElement) {
       line.classList.toggle('is-wrong', known && !right);
       value.classList.toggle('value--lost', known && !right);
       digits.hidden = !rows.length;
-      number.to(total);
+      if (speak) number.to(total);
+      else number.jump(total);
       swap(word, !known ? '아직' : !rows.length ? '없음' : right ? '맞음' : `${rows.length}배`);
       for (const part of [label, line, value]) part.classList.toggle('is-later', !known);
       for (const { node } of blocks) node.classList.toggle('is-first', node === blocks[0]?.node);

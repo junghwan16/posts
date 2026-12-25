@@ -1,4 +1,5 @@
-import { clamp, make, play, scrubFor, seen } from './controls';
+import { make, scrubFor } from './controls';
+import { clamp } from './motion';
 
 type Series = { name: string; points: [number, number][] };
 
@@ -53,5 +54,4 @@ export function chart(figure: HTMLElement) {
     },
     settle: (at) => `${y} ${wordsAt(near(first + at))}`,
   });
-  seen(plot, () => play(picture, { clipPath: ['inset(-10px 100% -10px -10px)', 'inset(-10px -10px -10px -10px)'] }, { duration: 0.9, ease: 'easeInOut' }));
 }
