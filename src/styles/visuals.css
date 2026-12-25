@@ -362,6 +362,8 @@
   height: 0.5rem;
   border-radius: 50%;
   background: var(--green);
+  /* Stands clear of the bar, also once the bar has turned dark. */
+  box-shadow: 0 0 0 2px var(--background);
 }
 
 .visual .mark span {
