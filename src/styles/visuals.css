@@ -466,6 +466,96 @@
   background: var(--green);
 }
 
+.visual .runs__span--empty {
+  width: 0.1875rem !important;
+  margin-left: -0.09375rem;
+}
+
+.visual .runs__span--skipped {
+  opacity: 0.35;
+}
+
+.visual .runs__line .cut {
+  top: -0.25rem;
+}
+
+.visual .bars__text.value--lost {
+  color: var(--red);
+}
+
+/* States: all listed without JavaScript, one at a time with it. All share one cell, like scenes. */
+
+.visual .state + .state {
+  margin-top: 1.75rem;
+}
+
+.visual .state__name {
+  margin-bottom: 0.5rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.visual.is-live .states {
+  display: grid;
+}
+
+.visual.is-live .state {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  visibility: hidden;
+}
+
+.visual.is-live .state.is-on {
+  visibility: visible;
+}
+
+.visual.is-live .state__name {
+  display: none;
+}
+
+.visual .choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.3rem;
+  margin-bottom: 0.6rem;
+}
+
+.visual .choice {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  text-align: left;
+}
+
+.visual .choice::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--secondary);
+  border-radius: 50%;
+}
+
+.visual .choice[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.visual .choice[aria-pressed='true']::before {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.visual .clock {
+  position: relative;
+}
+
+.visual .clock .visual__play {
+  position: absolute;
+  top: -0.6rem;
+  right: 0;
+}
+
 .visual .runs__key {
   display: flex;
   gap: 1.1rem;
@@ -510,16 +600,20 @@
 }
 
 @media print {
-  .visual.is-live :is(.stage, .results) {
+  .visual.is-live :is(.stage, .results, .states) {
     display: block;
   }
 
-  .visual.is-live :is(.scene, .result) {
+  .visual.is-live :is(.scene, .result, .state) {
     visibility: visible;
     opacity: 1;
   }
 
-  .visual :is(.visual__bar, .slider, .cut) {
+  .visual.is-live .state__name {
+    display: block;
+  }
+
+  .visual :is(.visual__bar, .slider, .choices, .slider__name, .clock, .cut) {
     display: none;
   }
 }

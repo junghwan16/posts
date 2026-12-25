@@ -9,6 +9,25 @@ function button(className: string, text: string, label?: string) {
   return node;
 }
 
+function sliderFor(name: string, max: number, step: number, value: number) {
+  const slider = document.createElement('label');
+  slider.className = 'slider';
+  const time = document.createElement('span');
+  time.className = 'slider__time';
+  const title = document.createElement('span');
+  title.className = 'slider__name';
+  title.append(`${name} `, time);
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.min = '0';
+  range.max = String(max);
+  range.step = String(step);
+  range.value = String(value);
+  range.setAttribute('aria-label', name);
+  slider.append(title, range);
+  return { slider, time, range };
+}
+
 function steps(figure: HTMLElement) {
   const scenes = Array.from(figure.querySelectorAll<HTMLElement>('.scene'));
   const titleOf = (scene: HTMLElement) => scene.querySelector('.scene__title')?.textContent?.trim() ?? '';
@@ -105,21 +124,7 @@ function timeline(figure: HTMLElement) {
     line.append(cut);
     return cut;
   });
-  const slider = document.createElement('label');
-  slider.className = 'slider';
-  const time = document.createElement('span');
-  time.className = 'slider__time';
-  const name = document.createElement('span');
-  name.className = 'slider__name';
-  name.append(`${handle} `, time);
-  const range = document.createElement('input');
-  range.type = 'range';
-  range.min = '0';
-  range.max = length;
-  range.step = '0.5';
-  range.value = start;
-  range.setAttribute('aria-label', handle);
-  slider.append(name, range);
+  const { slider, time, range } = sliderFor(handle, Number(length), 0.5, Number(start));
 
   function draw() {
     const now = Number(range.value);
@@ -143,8 +148,154 @@ function timeline(figure: HTMLElement) {
   draw();
 }
 
+const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Shows one state at a time. Bars and dots glide from where they stood in the state before. */
+function states(figure: HTMLElement) {
+  const { control, name = '' } = figure.dataset;
+  const all = Array.from(figure.querySelectorAll<HTMLElement>('.state'));
+  const nameOf = (state: HTMLElement) => state.querySelector<HTMLElement>('.state__name')!;
+  const pieces = all.map((state) => Array.from(state.querySelectorAll<HTMLElement>('.runs__line, .bars__line')));
+  const spoken = document.createElement('p');
+  spoken.className = 'visually-hidden';
+  spoken.setAttribute('role', 'status');
+  let current = 0;
+
+  function glide(from: number, to: number) {
+    if (still.matches) return;
+    pieces[to].forEach((line, index) => {
+      for (const kind of ['.runs__span', '.runs__start', '.bars__bar']) {
+        const [before, after] = [pieces[from][index], line].map((one) => one?.querySelector<HTMLElement>(kind));
+        if (!after) continue;
+        const place = ({ style: { left, width } }: HTMLElement) => (width ? { left, width } : { left });
+        const start = before ? place(before) : { opacity: 0 };
+        const end = before ? place(after) : { opacity: 1 };
+        after.animate([start, end], { duration: 320, easing: 'ease' });
+      }
+    });
+  }
+
+  function show(index: number, speak = true) {
+    if (index !== current) glide(current, index);
+    current = index;
+    all.forEach((state, at) => state.classList.toggle('is-on', at === index));
+    const notes = Array.from(all[index].querySelectorAll('.bars__note, .bars__text, .bars__value'), (note) => note.textContent);
+    if (speak) spoken.textContent = notes.join(' ');
+  }
+
+  if (control === 'slider') {
+    const { slider, time, range } = sliderFor(name, all.length - 1, 1, 0);
+    const draw = (speak = true) => {
+      const index = Number(range.value);
+      time.textContent = nameOf(all[index]).textContent;
+      range.setAttribute('aria-valuetext', time.textContent ?? '');
+      show(index, speak);
+    };
+    range.addEventListener('input', () => draw());
+    all[0].parentElement!.before(slider);
+    draw(false);
+  } else {
+    const choices = document.createElement('div');
+    choices.className = 'choices';
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', name);
+    const buttons = all.map((state, index) => {
+      const choice = button('choice', '');
+      const words = document.createElement('span');
+      words.append(...nameOf(state).cloneNode(true).childNodes);
+      choice.append(words);
+      choice.addEventListener('click', () => pick(index));
+      return choice;
+    });
+    const pick = (index: number, speak = true) => {
+      buttons.forEach((choice, at) => choice.setAttribute('aria-pressed', String(at === index)));
+      show(index, speak);
+    };
+    const title = document.createElement('p');
+    title.className = 'slider__name';
+    title.textContent = name;
+    choices.append(...buttons);
+    all[0].parentElement!.before(title, choices);
+    pick(0, false);
+  }
+  figure.append(spoken);
+}
+
+/** Days fill up as the clock moves, and a run starts once its days are over. */
+function clock(figure: HTMLElement) {
+  const { clock: name = '', start = '0' } = figure.dataset;
+  const days = (figure.dataset.days ?? '').split(',');
+  const { slider, time, range } = sliderFor(name, days.length, 0.25, Number(start));
+  const play = button('visual__play', '재생');
+  let playing = 0;
+  const rows = Array.from(figure.querySelectorAll<HTMLElement>('.runs__line'), (line) => {
+    const cut = document.createElement('span');
+    cut.className = 'cut';
+    line.append(cut);
+    const word = document.createElement('p');
+    word.className = 'bars__value';
+    line.after(word);
+    const span = line.querySelector<HTMLElement>('.runs__span');
+    const dot = line.querySelector<HTMLElement>('.runs__start')!;
+    const from = parseFloat(span?.style.left ?? '0');
+    return { cut, word, span, dot, from, to: from + parseFloat(span?.style.width ?? '0') };
+  });
+  figure.querySelector<HTMLElement>('[style*="--columns"]')!.style.setProperty(
+    '--columns',
+    `${figure.querySelector<HTMLElement>('[style*="--columns"]')!.style.getPropertyValue('--columns')} 4.6em`
+  );
+
+  function draw(now = Number(range.value)) {
+    const place = (now / days.length) * 100;
+    const day = Math.min(Math.floor(now), days.length - 1);
+    time.textContent = now === days.length ? `${days[day]} 24시` : `${days[day]} ${Math.floor((now - day) * 24)}시`;
+    const words = rows.map(({ cut, word, span, dot, from, to }) => {
+      cut.style.left = `${place}%`;
+      const starts = place >= parseFloat(dot.style.left);
+      dot.style.visibility = starts ? 'visible' : 'hidden';
+      if (span) span.style.width = `${Math.max(0, Math.min(place, to) - from)}%`;
+      word.textContent = starts ? '실행' : place > from ? '쌓이는 중' : '시작 전';
+      return `${word.previousElementSibling?.previousElementSibling?.textContent} ${word.textContent}`;
+    });
+    range.setAttribute('aria-valuetext', `${time.textContent}. ${words.join(', ')}`);
+  }
+
+  function stop() {
+    cancelAnimationFrame(playing);
+    playing = 0;
+    play.textContent = Number(range.value) === days.length ? '처음부터' : '재생';
+  }
+
+  play.addEventListener('click', () => {
+    if (playing) return stop();
+    const from = Number(range.value) === days.length ? 0 : Number(range.value);
+    let began = 0;
+    const move = (at: number) => {
+      began ||= at;
+      const now = Math.min(from + (at - began) / 1800, days.length);
+      range.value = String(now);
+      draw(now);
+      if (now === days.length) return stop();
+      playing = requestAnimationFrame(move);
+    };
+    play.textContent = '멈춤';
+    playing = requestAnimationFrame(move);
+  });
+  range.addEventListener('input', () => {
+    stop();
+    draw();
+  });
+  const top = document.createElement('div');
+  top.className = 'clock';
+  top.append(slider, play);
+  figure.querySelector('.bars')!.before(top);
+  draw();
+}
+
 for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
   if (figure.dataset.visual === 'steps') steps(figure);
   else if (figure.dataset.visual === 'timeline') timeline(figure);
+  else if (figure.dataset.control) states(figure);
+  else if (figure.dataset.clock) clock(figure);
   figure.classList.add('is-live');
 }

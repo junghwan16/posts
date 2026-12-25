@@ -30,8 +30,19 @@ import { broken } from './broken.mjs';
  * # 방법 A                            Groups the rows below it. May be left out.
  * ds 2일: 2일-3일, 실행 3일             From 2일 0시 to 3일 0시. The dot stands at 3일 0시.
  * ds 3일: 실행 3일 10시                 No days of its own, only a start.
+ * ds 4일: 4일-5일, 건너뜀               Never run. The word stands at the end of the row.
+ * 센 노출: 0 !                         Anything else is shown as text, and a last "!" warns.
  * > 이 묶음을 설명하는 글.
  * ```
+ *
+ * A runs block with "시계: 지금, 2일 12시" under its days gets a clock to drag or play, starting there.
+ *
+ * Bars and runs can also have states, one shown at a time. The lines before the first state hold for all.
+ * 손잡이: 다시 돌리는 때                  A slider through the states. "고르기: …" gives a button for each instead.
+ * = 월요일 오전                        A state, with the same kind of lines as above.
+ * …
+ * = 화요일 오전
+ * …
  */
 
 const STATES = { 대기: 'wait', '처리 중': 'work', 끝: 'done', 멈춤: 'stop', 놓침: 'lost' };
@@ -149,7 +160,7 @@ function widthOf(text) {
   return Array.from(text, wide).reduce((sum, width) => sum + width, 0);
 }
 
-function bars(source, title) {
+function bars(source) {
   const { head, parts } = split(source);
   const settings = {};
   const loose = [];
@@ -211,14 +222,14 @@ function bars(source, title) {
     const axis = index === last && scale.length ? `<p class="bars__scale" aria-hidden="true">${scale.join('')}</p>` : '';
     return `${name ? `<p class="bars__title">${inline(name)}</p>` : ''}<div class="bars">${rows.join('')}${axis}</div>${notes.map((note) => `<p class="bars__note">${inline(note)}</p>`).join('')}`;
   });
-  const em = (width) => `${Number(width.toFixed(2))}em`;
-  const columns = `${em(labelWidth)} minmax(0,1fr)${valueWidth ? ` ${em(valueWidth)}` : ''}`;
-  return figure('bars', title, `<div style="--columns:${columns}">${html.join('')}</div>`);
+  return { html: html.join(''), labelWidth, valueWidth };
 }
 
-function runs(source, title) {
+function runs(source) {
   const { head, parts } = split(source);
-  const [setting, ...loose] = head;
+  const [setting, ...rest] = head;
+  const clock = rest[0]?.match(/^시계: (.+)$/)?.[1].split(', ');
+  const loose = clock ? rest.slice(1) : rest;
   const days = setting?.match(/^날짜: (.+)$/)?.[1].split(', ') ?? [];
   const numbers = days.map((day) => Number(day.match(/(\d+)일$/)?.[1]));
   if (!numbers.length || !numbers.every((number, index) => number === numbers[0] + index)) {
@@ -237,22 +248,33 @@ function runs(source, title) {
   const percent = (place) => `${Number((place * 100).toFixed(3))}%`;
   const say = (text) => (text.endsWith('시') ? text : `${text} 0시`);
   let labelWidth = 0;
+  let valueWidth = 0;
   let hasSpan = false;
   const drawn = groups.map(({ title: name, lines }) => {
     const notes = lines.filter((line) => line.startsWith('> ')).map((line) => line.slice(2));
     const rows = lines.filter((line) => !line.startsWith('> ')).map((line) => {
-      const [, label, from, to, start] = line.match(/^([^:]+): (?:([^-,]+)-([^-,]+), )?실행 (.+)$/) ?? [];
+      const [, label, content] = line.match(/^([^:]+): (.+)$/) ?? [];
       if (!label) throw new Error(`읽을 수 없는 줄입니다: ${line}`);
       labelWidth = Math.max(labelWidth, widthOf(label));
+      const named = `<p class="bars__label">${inline(label)}</p>`;
+      const [run, from, to, start] = content.match(/^(?:([^-,]+)-([^-,]+), )?(?:실행 (.+)|건너뜀)$/) ?? [];
+      if (!run || !(from || start)) {
+        if (/^(\d+일|실행|건너뜀)/.test(content)) throw new Error(`읽을 수 없는 줄입니다: ${line}`);
+        const warns = content.endsWith(' !');
+        return `${named}<p class="bars__text${warns ? ' value--lost' : ''}">${inline(warns ? content.slice(0, -2) : content)}</p>`;
+      }
       let span = '';
       if (from) {
         const [begin, end] = [at(from, line), at(to, line)];
-        if (!(begin < end)) throw new Error(`간격의 끝이 시작보다 앞에 있습니다: ${line}`);
+        if (!(begin <= end)) throw new Error(`간격의 끝이 시작보다 앞에 있습니다: ${line}`);
         hasSpan = true;
-        span = `<span class="runs__span" style="left:${percent(begin)};width:${percent(end - begin)}"></span>`;
+        const looks = begin === end ? ' runs__span--empty' : start ? '' : ' runs__span--skipped';
+        span = `<span class="runs__span${looks}" style="left:${percent(begin)};width:${percent(end - begin)}"></span>`;
       }
-      const spoken = `${from ? `${say(from)}부터 ${say(to)}까지, ` : ''}${say(start)}에 실행`;
-      return `<p class="bars__label">${inline(label)}</p><p class="runs__line">${'<i></i>'.repeat(days.length)}${span}<span class="runs__start" style="left:${percent(at(start, line))}"></span><span class="visually-hidden">${escape(spoken)}</span></p>`;
+      const dot = start ? `<span class="runs__start" style="left:${percent(at(start, line))}"></span>` : '';
+      const spoken = `${from ? `${say(from)}부터 ${say(to)}까지${start ? ', ' : ''}` : ''}${start ? `${say(start)}에 실행` : ''}`;
+      if (!start) valueWidth = Math.max(valueWidth, widthOf('건너뜀'));
+      return `${named}<p class="runs__line">${'<i></i>'.repeat(days.length)}${span}${dot}<span class="visually-hidden">${escape(spoken)}</span></p>${start ? '' : '<p class="bars__value">건너뜀</p>'}`;
     });
     if (rows.length === 0) throw new Error(`"${name}"에 실행이 없습니다.`);
     return { name, rows, notes };
@@ -264,11 +286,37 @@ function runs(source, title) {
       `${name ? `<p class="bars__title">${inline(name)}</p>` : ''}<div class="bars runs">${axis}${rows.join('')}</div>${notes.map((note) => `<p class="bars__note">${inline(note)}</p>`).join('')}`
   );
   const key = `<p class="runs__key" aria-hidden="true">${hasSpan ? '<span><i class="runs__span"></i> 맡은 간격</span> ' : ''}<span><i class="runs__start"></i> 실행 시작</span></p>`;
-  const columns = `${Number(labelWidth.toFixed(2))}em minmax(0,1fr)`;
-  return figure('runs', title, `<div style="--columns:${columns}">${html.join('')}${key}</div>`);
+  const data = clock && { clock: clock[0], start: at(clock[1] ?? days[0], setting) * days.length, days: days.join(',') };
+  return { html: html.join(''), key, labelWidth, valueWidth, data };
 }
 
-const kinds = { steps, timeline, bars, runs };
+/** One picture, or one for each "= 이름" with a control to move between them. All share their columns. */
+function pictures(kind, draw) {
+  return (source, title) => {
+    const [common, ...rest] = `\n${source.trim()}`.split(/\n= +/);
+    const [line, way, name] = common.match(/\n(손잡이|고르기): (.+)/) ?? [];
+    if (Boolean(way) !== rest.length > 1) throw new Error('"손잡이: 이름"이나 "고르기: 이름", 그리고 "= 상태"가 둘 이상 함께 있어야 합니다.');
+    const settings = common.replace(line ?? '', '');
+    const states = rest.map((text) => {
+      const [, label, lines] = text.match(/^(.+)\n([\s\S]+)$/) ?? [];
+      if (!label) throw new Error(`상태가 비어 있습니다: ${text}`);
+      return { label, ...draw(`${settings}\n${lines}`) };
+    });
+    const all = way ? states : [draw(settings)];
+    if (way && all.some(({ data }) => data)) throw new Error('시계와 상태는 함께 쓸 수 없습니다.');
+
+    const em = (width) => `${Number(width.toFixed(2))}em`;
+    const widest = (key) => Math.max(...all.map((one) => one[key]));
+    const columns = `${em(widest('labelWidth'))} minmax(0,1fr)${widest('valueWidth') ? ` ${em(widest('valueWidth'))}` : ''}`;
+    const html = way
+      ? `<div class="states">${states.map(({ label, html }) => `<div class="state"><p class="state__name">${inline(label)}</p>${html}</div>`).join('')}</div>`
+      : all[0].html;
+    const data = way ? { control: way === '손잡이' ? 'slider' : 'choices', name } : all[0].data;
+    return figure(kind, title, `<div style="--columns:${columns}">${html}${all[0].key ?? ''}</div>`, data);
+  };
+}
+
+const kinds = { steps, timeline, bars: pictures('bars', bars), runs: pictures('runs', runs) };
 
 /** Replace the blocks before Markdown becomes HTML, while their titles are still at hand. */
 export function drawVisuals() {
