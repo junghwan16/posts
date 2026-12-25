@@ -139,5 +139,9 @@ export function flow(figure: HTMLElement) {
   figure.classList.add('is-live');
   reset();
   connect();
-  if ('ResizeObserver' in window) new ResizeObserver(connect).observe(list);
+  if ('ResizeObserver' in window) {
+    // The boxes grow with their words, and the lines have to follow.
+    const seen = new ResizeObserver(connect);
+    for (const node of [list, ...tasks.map((task) => task.node)]) seen.observe(node);
+  }
 }

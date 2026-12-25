@@ -868,6 +868,13 @@
   min-height: 3.3em;
 }
 
+/* Room for the longest word, so a box keeps its size while it runs. */
+@media (min-width: 40.01rem) {
+  .visual .task__box {
+    min-width: 9.75rem;
+  }
+}
+
 @media (max-width: 40rem) {
   .visual.is-live .flow {
     display: grid;
