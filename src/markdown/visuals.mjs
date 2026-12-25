@@ -1,7 +1,7 @@
 import { broken } from './broken.mjs';
 
 /**
- * ```steps, ```timeline and ```bars blocks, drawn as plain HTML at build time. src/scripts/visuals.ts
+ * ```steps, ```timeline, ```bars and ```runs blocks, drawn as plain HTML at build time. src/scripts/visuals.ts
  * only adds the controls, so without JavaScript a block still reads from top to bottom.
  *
  * ```steps 제목                       ```timeline 제목
@@ -22,6 +22,14 @@ import { broken } from './broken.mjs';
  * CPU 1: 0-100 = 100ms               The value after "=" stands at the end of the row.
  * CPU 2: 0-40 읽기, 40-100 쓰기         Bars can carry names.
  * 쉬는 CPU: 6개                        Anything else is shown as text.
+ * > 이 묶음을 설명하는 글.
+ * ```
+ *
+ * ```runs 제목                         Which days each run covers, and when it starts.
+ * 날짜: 1월 2일, 3일, 4일               One column a day, in a row.
+ * # 방법 A                            Groups the rows below it. May be left out.
+ * ds 2일: 2일-3일, 실행 3일             From 2일 0시 to 3일 0시. The dot stands at 3일 0시.
+ * ds 3일: 실행 3일 10시                 No days of its own, only a start.
  * > 이 묶음을 설명하는 글.
  * ```
  */
@@ -208,7 +216,59 @@ function bars(source, title) {
   return figure('bars', title, `<div style="--columns:${columns}">${html.join('')}</div>`);
 }
 
-const kinds = { steps, timeline, bars };
+function runs(source, title) {
+  const { head, parts } = split(source);
+  const [setting, ...loose] = head;
+  const days = setting?.match(/^날짜: (.+)$/)?.[1].split(', ') ?? [];
+  const numbers = days.map((day) => Number(day.match(/(\d+)일$/)?.[1]));
+  if (!numbers.length || !numbers.every((number, index) => number === numbers[0] + index)) {
+    throw new Error('"날짜: 1월 2일, 3일, 4일"처럼 이어진 날짜가 필요합니다.');
+  }
+  const groups = [...(loose.length ? [{ lines: loose }] : []), ...parts];
+  if (groups.length === 0) throw new Error('"ds 2일: 2일-3일, 실행 3일" 같은 줄이 필요합니다.');
+
+  const moment = /^(\d+)일(?: (\d+)시)?$/;
+  const at = (text, line) => {
+    const [, day, hour = 0] = text.match(moment) ?? [];
+    const place = (Number(day) + Number(hour) / 24 - numbers[0]) / days.length;
+    if (!(place >= 0 && place <= 1 && hour < 24)) throw new Error(`날짜 밖에 있거나 읽을 수 없는 때입니다: ${line}`);
+    return place;
+  };
+  const percent = (place) => `${Number((place * 100).toFixed(3))}%`;
+  const say = (text) => (text.endsWith('시') ? text : `${text} 0시`);
+  let labelWidth = 0;
+  let hasSpan = false;
+  const drawn = groups.map(({ title: name, lines }) => {
+    const notes = lines.filter((line) => line.startsWith('> ')).map((line) => line.slice(2));
+    const rows = lines.filter((line) => !line.startsWith('> ')).map((line) => {
+      const [, label, from, to, start] = line.match(/^([^:]+): (?:([^-,]+)-([^-,]+), )?실행 (.+)$/) ?? [];
+      if (!label) throw new Error(`읽을 수 없는 줄입니다: ${line}`);
+      labelWidth = Math.max(labelWidth, widthOf(label));
+      let span = '';
+      if (from) {
+        const [begin, end] = [at(from, line), at(to, line)];
+        if (!(begin < end)) throw new Error(`간격의 끝이 시작보다 앞에 있습니다: ${line}`);
+        hasSpan = true;
+        span = `<span class="runs__span" style="left:${percent(begin)};width:${percent(end - begin)}"></span>`;
+      }
+      const spoken = `${from ? `${say(from)}부터 ${say(to)}까지, ` : ''}${say(start)}에 실행`;
+      return `<p class="bars__label">${inline(label)}</p><p class="runs__line">${'<i></i>'.repeat(days.length)}${span}<span class="runs__start" style="left:${percent(at(start, line))}"></span><span class="visually-hidden">${escape(spoken)}</span></p>`;
+    });
+    if (rows.length === 0) throw new Error(`"${name}"에 실행이 없습니다.`);
+    return { name, rows, notes };
+  });
+
+  const axis = `<p class="runs__days" aria-hidden="true">${days.map((day) => `<span>${escape(day)}</span>`).join('')}</p>`;
+  const html = drawn.map(
+    ({ name, rows, notes }) =>
+      `${name ? `<p class="bars__title">${inline(name)}</p>` : ''}<div class="bars runs">${axis}${rows.join('')}</div>${notes.map((note) => `<p class="bars__note">${inline(note)}</p>`).join('')}`
+  );
+  const key = `<p class="runs__key" aria-hidden="true">${hasSpan ? '<span><i class="runs__span"></i> 맡은 간격</span> ' : ''}<span><i class="runs__start"></i> 실행 시작</span></p>`;
+  const columns = `${Number(labelWidth.toFixed(2))}em minmax(0,1fr)`;
+  return figure('runs', title, `<div style="--columns:${columns}">${html.join('')}${key}</div>`);
+}
+
+const kinds = { steps, timeline, bars, runs };
 
 /** Replace the blocks before Markdown becomes HTML, while their titles are still at hand. */
 export function drawVisuals() {
