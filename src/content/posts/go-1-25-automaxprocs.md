@@ -1,30 +1,64 @@
 ---
-title: 'Go 1.25부터 automaxprocs가 필요 없어진 이유'
+title: 'Go 1.25에서 automaxprocs를 빼도 될까: 컨테이너의 GOMAXPROCS와 CPU Limit'
 pubDate: 2026-11-08
-description: '컨테이너 환경에서 automaxprocs가 필요했던 배경과, Go 1.25의 Container-aware GOMAXPROCS가 무엇을 바꿨는지 정리한다.'
+description: 'Go 1.25부터 GOMAXPROCS가 컨테이너의 CPU Limit을 따른다. automaxprocs와 값이 달라지는 경우, 빼기 전에 확인할 것, 애초에 이 라이브러리가 왜 필요했는지 정리했다.'
 ---
 
-예전에 Go에서 `automaxprocs`를 왜 쓰는지 정리해 보려다가, 우선순위에 밀려 그냥 넘긴 적이 있다.
+Go 1.25 이상이라면 `automaxprocs`는 대개 빼도 된다. 런타임이 컨테이너의 CPU Limit을 직접 읽어 `GOMAXPROCS`를 정하기 때문이다. Limit이 2 이상의 정수라면 빼도 값이 그대로다.
 
-그런데 Go 1.25부터 [Container-aware GOMAXPROCS](https://go.dev/blog/container-aware-gomaxprocs)가 들어왔다. 마침 기존 프로젝트의 의존성도 정리할 겸, `automaxprocs`가 왜 필요했고 Go 1.25에서 무엇이 바뀌었는지 적어 둔다.
+**CPU Limit이 1 이하이거나 정수가 아니면 조심해야 한다.** `automaxprocs`는 내림하고 Go 1.25는 올림해서 값이 커진다. Limit이 1이면 1에서 2로, 2.5면 2에서 3으로 는다. 그만큼 CPU Throttling이 늘 수 있다.
 
-## 한눈에 보기: automaxprocs와 Go 1.25
+## 한눈에 보기: CPU Limit마다 정해지는 GOMAXPROCS
 
-Go 1.25 이상이라면 대부분은 `automaxprocs`를 빼도 된다. 빼기 전에 [확인할 것 세 가지](#automaxprocs를-빼기-전에-확인할-것)는 따로 적었다.
+노드의 논리 CPU가 충분히 많을 때의 값이다.
 
-| | `automaxprocs` | Go 1.25 |
-| --- | --- | --- |
-| CPU quota를 정수로 바꾸는 법 | 내림 | 올림, 최소 2 |
-| CPU Limit이 1.5일 때 | 1 | 2 |
-| 값을 정하는 때 | 시작할 때 한 번 | 실행 중에 Limit이 바뀌면 다시 |
+| CPU Limit | `automaxprocs` | Go 1.25 |
+| --- | --: | --: |
+| 0.5 | 1 | **2** |
+| 1 | 1 | **2** |
+| 1.5 | 1 | **2** |
+| 2 | 2 | 2 |
+| 2.5 | 2 | **3** |
+| 없음 | 바꾸지 않음 | 노드의 논리 CPU 개수 |
 
-둘 다 컨테이너인지가 아니라 cgroup CPU quota가 걸려 있는지를 본다. CPU Limit이 없으면 quota를 기준으로 조정하지 않는다.
+`automaxprocs`는 내림하고 최소 1이다. Go 1.25는 올림하고 최소 2다. CPU request는 둘 다 보지 않는다. request만 있고 Limit이 없는 서비스는 노드의 CPU 개수를 따른다.
 
-## GOMAXPROCS란
+| 더 볼 것 | |
+| --- | --- |
+| 지금 빼려고 한다 | [빼기 전에 확인할 것](#automaxprocs를-빼기-전에-확인할-것) |
+| 규칙을 정확히 알고 싶다 | [Go 1.25의 기본값 규칙](#go-125의-gomaxprocs-기본값-규칙) |
+| 왜 맞춰야 하는지 궁금하다 | [CPU Limit과 CPU Throttling](#gomaxprocs가-cpu-limit보다-크면-cpu-throttling이-생긴다) |
+| 여러 서비스를 한꺼번에 조사한다 | [점검 프롬프트](#운영-중인-go-서비스-점검-프롬프트) |
 
-Go의 Goroutine은 OS 스레드와는 별개로, Go 런타임이 직접 관리하는 가벼운 실행 단위다.
+## automaxprocs를 빼기 전에 확인할 것
 
-`GOMAXPROCS`는 공식 문서의 표현으로는 Go 런타임이 쓸 수 있는 *available parallelism*이다. 쉽게 말하면 **동시에 Go 코드를 실행할 수 있는 OS 스레드의 최대 개수**다. 예를 들어 `GOMAXPROCS=2`라면, 실행 가능한 Goroutine이 100개여도 동시에 Go 코드를 돌리는 스레드는 최대 2개다.
+1. **`go.mod`의 Go 버전이 1.25 이상인가.** 툴체인만 1.25로 올리고 `go.mod`를 1.24 이하로 두면 새 동작은 꺼져 있다. `GODEBUG`도 본다. `containermaxprocs=0`은 Limit 반영을, `updatemaxprocs=0`은 실행 중 갱신을 끈다.
+2. **`GOMAXPROCS`를 직접 정하는 곳이 있는가.** 환경변수로 정하거나 코드에서 `runtime.GOMAXPROCS(n)`을 부르면 런타임은 그 값을 그대로 둔다.
+3. **CPU Limit이 정수가 아니거나 1 이하인가.** 위의 표에서 값이 바뀌는 서비스다. 1을 유지해야 한다면 환경변수로 `GOMAXPROCS=1`을 적는다.
+
+그냥 두는 것도 공짜는 아니다. `automaxprocs`가 `runtime.GOMAXPROCS`를 부르는 순간, 실행 중에 Limit이 바뀌면 따라가는 Go 1.25의 기능이 꺼진다. 값도 시작할 때 정한 것으로 고정된다.
+
+빼고 난 뒤에는 실제 `GOMAXPROCS` 값과 함께 CPU Throttling, 처리량, p99를 지켜본다. 실제 값은 `runtime.GOMAXPROCS(0)`으로, Throttling은 cgroup `cpu.stat`의 `nr_throttled`가 느는지로 확인한다.
+
+`automaxprocs` 없이 쓰다가 1.25로 올린 서비스는 반대로 값이 Limit에 맞춰 줄어든다. CPU를 아주 잠깐씩만 몰아 쓴다면 오히려 느려질 수도 있다.
+
+CPU Limit이 없다고 무조건 걸 필요는 없다. 노드가 크고 컨테이너가 작다면 `GOMAXPROCS`를 직접 정하는 방법도 있다. 지금의 CPU 사용량과 Throttling, 느린 요청의 지연 시간을 보고 판단한다.
+
+## Go 1.25의 GOMAXPROCS 기본값 규칙
+
+Go 1.25는 다음 세 값 가운데 가장 작은 값을 기본값으로 쓴다.
+
+- 시스템의 논리 CPU 개수
+- CPU affinity로 허용된 CPU 개수
+- cgroup의 CPU quota. 소수는 올림하고, 2보다 작으면 2로 본다
+
+이 가운데 1.25에서 새로 들어온 것은 quota다. 논리 CPU가 하나뿐인 기계라면 결과는 1이 될 수 있다. 실행 중에 Limit이나 affinity가 바뀌면 다시 계산하는 것도 1.25부터다. 많아야 1초에 한 번 확인한다.
+
+기준은 컨테이너인지 아닌지가 아니라 **cgroup CPU quota가 걸려 있는지**다. 컨테이너가 아니어도 systemd로 quota를 걸어 두었다면 그 값이 반영된다. quota가 없는 EC2에서는 1.24까지와 같다. 이 점은 `automaxprocs`도 마찬가지다.
+
+## GOMAXPROCS가 CPU Limit보다 크면 CPU Throttling이 생긴다
+
+`GOMAXPROCS`는 **동시에 Go 코드를 실행할 수 있는 OS 스레드의 최대 개수**다. 2라면 실행할 Goroutine이 100개여도 한순간에 도는 것은 둘뿐이다.
 
 ```bars GOMAXPROCS=2, 실행할 Goroutine은 100개
 길이: 12
@@ -34,23 +68,19 @@ Go의 Goroutine은 OS 스레드와는 별개로, Go 런타임이 직접 관리�
 > Go 스케줄러가 기다리던 Goroutine을 차례로 스레드에 올린다. 어느 순간을 잘라 봐도 돌고 있는 것은 둘뿐이다.
 ```
 
-조금 더 정확히 말하면, G-M-P 모델에서 P(Processor)의 개수를 정하는 값이다.
+Go 1.24까지는 이 값이 노드를 따라갔다. 32 vCPU 노드에 CPU Limit 2짜리 컨테이너를 띄워도 `GOMAXPROCS`는 32였다.
 
-Go 1.5부터 1.24까지 `GOMAXPROCS`의 기본값은 시스템의 논리 CPU 개수였다. 하이퍼스레딩을 지원하는 4코어 서버라면 8이 된다. 일반 서버에서는 합리적인 기본값이지만, 컨테이너 안에서는 이게 문제가 된다.
-
-## 컨테이너에서 생기는 문제: CPU Limit과 CPU Throttling
-
-Kubernetes에서 컨테이너에 CPU Limit을 거는 설정을 한번 보자.
-
-```yaml
-resources:
-  limits:
-    cpu: "2"
+```bars Go 1.24까지는 노드의 CPU를 따라간다
+길이: 32
+칸: 1
+노드의 CPU: 0-32 = 32
+CPU Limit: 0-2 = 2
+GOMAXPROCS: 0-32 = 32
 ```
 
-CPU Limit은 쓸 수 있는 CPU 코어 개수를 고정하는 설정이 아니다. **일정 시간 동안 쓸 수 있는 CPU 실행 시간의 총량**을 Linux cgroup으로 묶어 두는 것이다.
+### CPU Limit은 CPU 개수가 아니라 실행 시간의 총량이다
 
-Linux CFS 대역폭 제어는 보통 100ms 주기로 돈다. CPU Limit이 2라면 100ms마다 총 200ms만큼 CPU 시간을 쓸 수 있다는 뜻이다. 그래서 CPU 2개를 100ms 동안 써도 되고, CPU 8개를 25ms 동안 몰아서 써도 된다. 둘 다 합치면 200ms다.
+CPU Limit 2는 CPU 두 개를 준다는 뜻이 아니다. Linux는 보통 100ms를 한 주기로 보고, 그동안 쓸 수 있는 CPU 시간을 합쳐서 200ms로 묶는다. CPU 2개를 100ms 동안 써도 되고, 8개를 25ms 동안 몰아서 써도 된다. 이 한도가 cgroup의 CPU quota다.
 
 ```bars 25ms짜리 여덟 칸을 쓰는 두 방법
 길이: 100ms
@@ -74,21 +104,11 @@ CPU 8: 0-25
 > 8개 × 25ms = 200ms
 ```
 
-문제는 Go 1.25 이전의 런타임이 cgroup의 CPU quota를 보지 않았다는 데 있다. 호스트의 논리 CPU 개수로 `GOMAXPROCS`를 잡았기 때문에, 32 vCPU 노드에 CPU Limit 2짜리 컨테이너를 띄워도 `GOMAXPROCS`는 32가 된다.
+### quota를 다 쓰면 다음 주기까지 모두 멈춘다
 
-```bars Go 1.24까지는 노드의 CPU를 따라간다
-길이: 32
-칸: 1
-노드의 CPU: 0-32 = 32
-CPU Limit: 0-2 = 2
-GOMAXPROCS: 0-32 = 32
-```
+스레드가 많으면 quota를 빨리 써 버린다. 다 쓰고 나면 다음 주기가 올 때까지 Linux가 컨테이너 전체를 멈춘다. 물리 CPU가 놀고 있어도 그렇다. 이것이 **CPU Throttling**이다.
 
-허용된 양보다 훨씬 많은 스레드가 동시에 돌면, 100ms 주기의 quota를 금방 다 써 버린다. 그러면 남은 시간 동안 Linux가 실행을 막아 버리는데, 이것이 **CPU Throttling**이다.
-
-### CPU Throttling이 Tail Latency를 망가뜨리는 이유
-
-CPU Limit이 2이고 `GOMAXPROCS=8`이면, 이론상 앞의 방법 B처럼 25ms 만에 200ms치 quota를 모두 써 버린다. 스레드가 쉬지 않고 바쁘다면, 요청이 언제 도착하느냐에 따라 이렇게 갈린다.
+CPU Limit이 2이고 `GOMAXPROCS=8`이면 위의 방법 B처럼 25ms 만에 다 쓰고 75ms를 멈춘다. 요청이 언제 도착하느냐에 따라 이렇게 갈린다.
 
 ```timeline 요청이 도착하는 순간을 옮겨 보기
 길이: 200ms
@@ -110,33 +130,11 @@ CPU Limit이 2이고 `GOMAXPROCS=8`이면, 이론상 앞의 방법 B처럼 25ms 
 > 0-200 실행 중: 스레드 2개는 주기 내내 돌아도 quota를 넘지 않는다. 차례를 기다릴 수는 있어도 전체가 멈추지는 않는다.
 ```
 
-보통 CPU가 포화되면 OS 스케줄러가 실행 시간을 나눠 준다. 하지만 quota를 다 쓰면 얘기가 다르다. 물리 CPU가 놀고 있어도, 다음 주기가 올 때까지 cgroup 전체가 멈춘다.
+평균만 보면 놓치기 쉽다. 요청 100개 중 대부분이 10ms 만에 끝나도, 멈춘 구간을 만난 몇 개는 80ms를 넘긴다. 평균은 비슷한데 p99와 p99.9가 크게 튄다. 애플리케이션이 한가해도 GC가 순간적으로 CPU를 몰아 쓰면서 걸릴 수 있다.
 
-HTTP 요청 100개 중 대부분이 10ms 만에 끝난다고 해 보자. 그중 몇 개가 Throttling 구간을 만나 80ms 넘게 걸리면, 평균은 비슷해 보여도 p99와 p99.9는 크게 튄다.
+### Uber의 측정: quota보다 높이면 P99.9가 늘고 처리량이 준다
 
-애플리케이션 자체의 병렬성이 낮아도 안심할 수는 없다. GC 같은 런타임 작업 때문에 순간적으로 CPU 사용량이 튀면서 Throttling에 걸릴 수 있다.
-
-## uber-go/automaxprocs는 어떻게 동작하나
-
-이 문제를 풀려고 널리 쓰인 라이브러리가 [uber-go/automaxprocs](https://github.com/uber-go/automaxprocs)다. 코드가 짧아서 한 번쯤 읽어 볼 만하다.
-
-보통 `main.go`에 blank import로 넣어 둔다.
-
-```go
-import _ "go.uber.org/automaxprocs"
-
-func main() {
-    // Your application logic here.
-}
-```
-
-그러면 `init()`에서 `maxprocs.Set()`이 실행된다. 먼저 `GOMAXPROCS` 환경변수가 이미 지정되어 있는지 확인하고, 그다음 Linux cgroup v1이나 v2에서 CPU quota를 읽는다. 읽은 quota는 기본적으로 내림(Floor)해서 정수로 바꾸고, 필요하면 `runtime.GOMAXPROCS(n)`을 호출한다.
-
-읽는 파일은 cgroup 버전마다 다르다. v1에서는 `cpu.cfs_quota_us`와 `cpu.cfs_period_us`를, v2에서는 `cpu.max`를 읽는다.
-
-예를 들어 cgroup v2에서 `cat /sys/fs/cgroup/cpu.max`의 결과가 `200000 100000`이라면, 100ms마다 200ms를 쓸 수 있다는 뜻이니 CPU Limit 2다. `max 100000`이라면 제한이 없다는 뜻이다.
-
-Uber가 내부 로드 밸런서에 CPU quota 2를 걸고 측정한 벤치마크를 보면 효과가 분명하다. `GOMAXPROCS`를 2보다 높일수록 P50은 대체로 줄었지만, P99.9는 늘고 처리량은 떨어졌다.
+Uber가 내부 로드 밸런서에 CPU quota 2를 걸고 [측정한 결과](https://github.com/uber-go/automaxprocs#performance)다.
 
 | GOMAXPROCS | 초당 처리 | P50 | P99.9 |
 | :-- | --: | --: | --: |
@@ -147,47 +145,31 @@ Uber가 내부 로드 밸런서에 CPU quota 2를 걸고 측정한 벤치마크�
 | 8 | 33,112건 | 0.43ms | 64.32ms |
 | 24 (기본값) | 22,191건 | 0.45ms | 76.19ms |
 
-quota에 맞춰 2로 두었을 때는 기본값인 24보다 처리량이 약 2배 높고, P99.9는 약 65% 낮았다. 1로 낮추면 P99.9는 더 줄지만 처리량도 함께 떨어진다.
+quota에 맞춰 2로 두었을 때는 기본값인 24보다 처리량이 약 2배 높고, P99.9는 약 65% 낮았다. P50은 스레드가 많을 때 오히려 낮다. 1로 낮추면 P99.9는 더 줄지만 처리량도 함께 떨어진다.
 
-`GOMAXPROCS`가 CPU quota를 넘었을 때 `cpu.stat`에는 `nr_periods=42227334`, `nr_throttled=131923`, `throttled_time=88613212216618`이 기록됐다. `GOMAXPROCS`를 quota에 맞추자 스로틀링은 사라졌다. 자세한 수치는 [uber-go/automaxprocs 성능 측정](https://github.com/uber-go/automaxprocs#performance)에서 볼 수 있다.
+## uber-go/automaxprocs는 어떻게 동작하나
 
-참고로 컨테이너가 아닌 일반 EC2에서는 따로 걸린 CPU quota가 없으니 `automaxprocs`가 `GOMAXPROCS`를 바꾸지 않는다. 반대로 컨테이너가 아니어도 systemd 같은 걸로 cgroup CPU quota를 걸어 두었다면 그 값이 반영된다. 기준은 컨테이너냐 아니냐가 아니라, cgroup CPU quota가 걸려 있느냐다.
+Go 1.24 이하를 쓴다면 아직 필요하다. `main.go`에 blank import로 넣는다.
 
-## Go 1.25의 Container-aware GOMAXPROCS
+```go
+import _ "go.uber.org/automaxprocs"
 
-Go 1.25부터는 세 값 가운데 가장 작은 값을 `GOMAXPROCS`의 기본값으로 쓴다. 시스템의 논리 CPU 개수, CPU affinity로 허용된 CPU 개수, 그리고 cgroup CPU quota다. quota는 올림 처리하고, 최소값은 2다.
+func main() {
+    // Your application logic here.
+}
+```
 
-예를 들어 논리 CPU가 32개인 노드에서 CPU Limit이 2라면 `GOMAXPROCS`는 2가 된다. Limit이 2.5라면 올림해서 3이 되고, 0.5라면 최소값인 2가 된다. 논리 CPU가 8개이고 Limit이 없다면 그대로 8이다.
+그러면 `init()`에서 다음 일을 한다.
 
-### automaxprocs와 다른 점
+1. `GOMAXPROCS` 환경변수가 있으면 아무것도 하지 않는다.
+2. cgroup에서 CPU quota를 읽는다. v1은 `cpu.cfs_quota_us`와 `cpu.cfs_period_us`, v2는 `cpu.max` 파일이다.
+3. quota를 내림해서 `runtime.GOMAXPROCS(n)`을 부른다.
 
-`automaxprocs`와는 두 가지가 다르다. 하나는 반올림 방식이다. `automaxprocs`는 내림(Floor)하고, Go 1.25는 올림(Ceiling)하면서 최소 2를 보장한다. 그래서 CPU Limit이 1.5라면 `automaxprocs`는 1을, Go 1.25는 2를 고른다.
-
-다른 하나는 값을 언제 정하느냐다. `automaxprocs`는 프로그램이 시작될 때 한 번만 설정한다. Go 1.25는 실행 중에 CPU Limit이 바뀌면 주기적으로 이를 감지해 `GOMAXPROCS`를 다시 맞춘다.
-
-### 도입까지 오래 걸린 이유
-
-이 문제는 2019년 [Go Issue #33803](https://github.com/golang/go/issues/33803)에서 처음 제기됐다. 그리고 2025년 [Issue #73193](https://github.com/golang/go/issues/73193)을 거쳐 Go 1.25에 들어왔다.
-
-이렇게 오래 걸린 이유 중 하나는 `GOMAXPROCS`와 CPU Limit이 서로 다른 개념이기 때문이다. 앞의 것은 병렬성을 제한하고, 뒤의 것은 처리량을 제한한다.
-
-CPU Limit이 2여도, 아주 잠깐만 CPU를 쓰고 끝나는 워크로드라면 `GOMAXPROCS=8`일 때 오히려 더 빨리 끝날 수 있다. 모든 워크로드에 quota를 그대로 맞추는 게 늘 최선은 아니어서, 호환성과 트레이드오프를 따져 볼 시간이 필요했다.
-
-## automaxprocs를 빼기 전에 확인할 것
-
-Go 1.25 이상이라면 대부분은 `automaxprocs` 의존성을 빼도 된다. 다만 빼기 전에 세 가지는 확인해 두자.
-
-1. `go.mod`에 적힌 Go 버전이 1.25 이상인지 본다. 그보다 낮으면 하위 호환성 때문에 새 동작이 꺼질 수 있다.
-2. `GOMAXPROCS` 환경변수나 `runtime.GOMAXPROCS()`로 값을 직접 고정해 두고 있지 않은지 본다.
-3. 기존 `automaxprocs`의 내림 방식에 기대고 있던 워크로드는 아닌지 확인한다.
-
-빼고 난 뒤에는 실제 `GOMAXPROCS` 값과 함께 CPU Throttling, 처리량, p99 지표를 같이 지켜보는 편이 안전하다.
-
-이왕 점검하는 김에 CPU Limit 설정 자체도 함께 들여다볼 만하다. CPU Limit이 없는 컨테이너라면 Go 1.25로 올려도 cgroup quota를 기준으로 조정되지 않는다. 그렇다고 무조건 CPU Limit을 거는 게 답도 아니다. 지금의 CPU 사용량과 Throttling, Tail Latency를 보고 판단해야 한다.
+quota는 직접 확인할 수도 있다. cgroup v2에서 `cat /sys/fs/cgroup/cpu.max`의 결과가 `200000 100000`이면 100ms마다 200ms, 곧 CPU Limit 2다. `max 100000`이면 제한이 없다.
 
 ## 운영 중인 Go 서비스 점검 프롬프트
 
-코드베이스와 인프라 설정을 에이전트에게 먼저 조사시켜 보고 싶을 때 쓰는 프롬프트다.
+여러 서비스를 에이전트에게 먼저 조사시킬 때 쓴다.
 
 ```text
 현재 프로젝트의 Go 서비스들을 조사하고,
@@ -195,8 +177,8 @@ Go 1.25의 Container-aware GOMAXPROCS 도입에 따른 영향과 개선 필요�
 
 확인할 항목:
 1. Go 버전: go.mod, Dockerfile, CI/CD의 Go 버전
-2. GOMAXPROCS 설정: automaxprocs 의존성, 환경변수 또는 런타임 호출 여부, 1.25 업그레이드 시 동작 변화
-3. Kubernetes 리소스 설정: 서비스별 CPU requests/limits, CPU Limit이 없는 서비스, Limit과 GOMAXPROCS 불일치 가능성
+2. GOMAXPROCS 설정: automaxprocs 의존성, 환경변수, 런타임 호출, GODEBUG 설정 여부, 1.25 업그레이드 시 동작 변화
+3. Kubernetes 리소스 설정: 서비스별 CPU requests/limits, CPU Limit이 없는 서비스, CPU Limit이 1 이하이거나 정수가 아닌 서비스, Limit과 GOMAXPROCS 불일치 가능성
 4. 운영 영향: CPU Throttling, CPU 사용량, p95/p99 응답 시간, Limit 추가/조정 필요 여부
 
 결과는 아래 열의 표로 정리해 줘:
@@ -213,4 +195,4 @@ Go 1.25의 Container-aware GOMAXPROCS 도입에 따른 영향과 개선 필요�
 
 ## 참고 자료
 
-이 글은 Go 블로그의 [Container-aware GOMAXPROCS](https://go.dev/blog/container-aware-gomaxprocs)와 [uber-go/automaxprocs](https://github.com/uber-go/automaxprocs) 저장소, 그리고 Go 이슈 [#33803 Make GOMAXPROCS CFS-aware](https://github.com/golang/go/issues/33803)와 [#73193 CPU limit-aware GOMAXPROCS default](https://github.com/golang/go/issues/73193)를 참고했다.
+Go 블로그의 [Container-aware GOMAXPROCS](https://go.dev/blog/container-aware-gomaxprocs)와 [Go 1.25 릴리스 노트](https://go.dev/doc/go1.25), [uber-go/automaxprocs](https://github.com/uber-go/automaxprocs) 저장소를 참고했다. 이 기능을 두고 오간 이야기는 Go 이슈 [#33803](https://github.com/golang/go/issues/33803)과 [#73193](https://github.com/golang/go/issues/73193)에 있다.
