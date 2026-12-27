@@ -1,7 +1,8 @@
 // Snow drawn with dots and stars on a grid. It falls behind the text and piles up on the ground at the foot of the page.
 //
-// It is only the background, so it never competes with the reader: it rests while the page scrolls or a finger is down,
-// redraws nothing but the cells that change, and keeps one canvas for as long as the window keeps its width (AGENTS.md).
+// It is only the background, so it never competes with the reader: it redraws nothing but the cells that change, rests
+// while a picture is dragged, and keeps one canvas for as long as the window keeps its size (AGENTS.md). The canvas stays
+// on the screen while the page slides over it, so it snows on at any speed of scrolling.
 
 /** Whatever flakes pass behind */
 const TEXT =
@@ -13,14 +14,10 @@ const BOXES = '.prose :is(pre, .code-block, blockquote, img, table), .visual, .d
 const CELL = 8;
 /** Flakes step from cell to cell a few times a second, so twelve looks a second miss nothing. */
 const TICK = 1000 / 12;
-/** How far above and below the screen the canvas reaches */
-const MARGIN = 120;
-/** How long the page has to hold still before it snows again */
-const CALM = 160;
-
 interface Flake {
   /** In cells from the left */
   x: number;
+  /** In pixels from the top of the screen */
   y: number;
   speed: number;
   /** 0 to 2 are dots, small to large. 3 is a star. */
@@ -48,12 +45,11 @@ let scale = 1;
 let color = '#888';
 let on = true;
 
-/** The part of the page the canvas covers now, in pixels from the top */
-let from = 0;
+/** How much of the page has scrolled past, and how high the canvas is */
+let scroll = 0;
 let height = 0;
-/** One entry per cell of the canvas: 1 where there is text */
+/** One entry per cell of the whole page: 1 where there is text */
 let solid = new Uint8Array(0);
-let things: { element: Element; text: boolean }[] = [];
 let railBox: DOMRect | undefined;
 
 const snap = (value: number) => Math.round(value * scale) / scale;
@@ -134,88 +130,60 @@ function settle(most: number, show = true) {
 
 /** Out of sight the ground is left alone. On the way back in it catches up with the time at once. */
 function lookForGround() {
-  const seen = from + height > pageHeight - groundHeight;
+  const seen = scroll + height > pageHeight - groundHeight;
   if (seen && !groundSeen) drawGround();
   groundSeen = seen;
 }
 
 /* The page */
 
-/** After the page has changed its size: everything about it that the snow needs to know. */
+/** After the page or the window has changed its size: everything about them that the snow needs to know. */
 function measure() {
-  things = [
-    ...Array.from(document.querySelectorAll(TEXT), (element) => ({ element, text: true })),
-    ...Array.from(document.querySelectorAll(BOXES), (element) => ({ element, text: false })),
-  ];
+  if (!canvas) return;
   pageWidth = root.clientWidth;
   pageHeight = Math.ceil(document.body.getBoundingClientRect().height);
+  height = canvas.parentElement!.clientHeight;
+  scroll = window.scrollY;
   scale = Math.min(window.devicePixelRatio || 1, 2);
   columns = Math.ceil(pageWidth / CELL);
+  hide();
+  findRail();
   shape();
   groundSeen = false;
-  cover(true);
-}
-
-/** Bring the canvas to the part of the page on screen, unless it is still there. */
-function cover(force = false) {
-  if (!canvas || !air) return;
-  const top = window.scrollY;
-  const bottom = top + window.innerHeight;
-  const reaches = (from === 0 || top - from > 0) && (from + height >= pageHeight || from + height - bottom > 0);
-  if (!force && reaches) return;
-
-  const away = bottom < from || top > from + height;
-  // The bars of a phone come and go. The canvas only ever grows, so that costs nothing.
-  const tall = Math.min(pageHeight, Math.ceil((window.innerHeight + 2 * MARGIN) / CELL) * CELL);
-  const [wide, deep] = [Math.round(pageWidth * scale), Math.round(Math.max(tall, Math.min(height, pageHeight)) * scale)];
-  if (canvas.width !== wide || canvas.height < deep || canvas.height > deep * 1.5) {
-    canvas.width = wide;
-    canvas.height = deep;
-    canvas.style.width = `${pageWidth}px`;
-    canvas.style.height = `${deep / scale}px`;
-  }
-  height = canvas.height / scale;
-  // A whole number of cells, so flakes stay where they are when the canvas moves under them.
-  from = Math.max(0, Math.min(Math.floor((top - MARGIN) / CELL) * CELL, Math.floor((pageHeight - height) / CELL) * CELL));
-  canvas.style.transform = `translateY(${from}px)`;
-  hide();
   lookForGround();
 
+  const [wide, tall] = [Math.round(pageWidth * scale), Math.round(height * scale)];
+  if (canvas.width !== wide || canvas.height !== tall) {
+    [canvas.width, canvas.height] = [wide, tall];
+    canvas.style.width = `${pageWidth}px`;
+    canvas.style.height = `${height}px`;
+  }
   const wanted = Math.round((pageWidth * height) / (document.querySelector('.prose') ? 7000 : 4600));
-  flakes = flakes.filter(({ x, y }) => x < columns && y > from && y < from + height).slice(0, wanted);
-  while (flakes.length < wanted) flakes.push(newFlake(from + Math.random() * height));
+  flakes = flakes.filter(({ x, y }) => x < columns && y < height).slice(0, wanted);
+  while (flakes.length < wanted) flakes.push(newFlake(Math.random() * height));
   drawAll();
-  // Where there was none a moment ago, the snow fades in.
-  if (away && !still.matches) canvas.animate?.({ opacity: [0, 1] }, { duration: 400, easing: 'ease-out' });
 }
 
-/** Marks the cells of the canvas that hold text. All reading, no writing, so the page is laid out at most once. */
+/** Marks the cells of the page that hold text. All reading, no writing, so the page is laid out at most once. */
 function hide() {
-  const rows = Math.ceil(height / CELL) + 1;
+  const rows = Math.ceil(pageHeight / CELL) + 1;
   if (solid.length === columns * rows) solid.fill(0);
   else solid = new Uint8Array(columns * rows);
-  const shift = window.scrollY - from;
   const range = document.createRange();
   const mark = (rect: DOMRect) => {
-    const top = rect.top + shift;
+    const top = rect.top + scroll;
     // Close the gap to the next line, so nothing flickers inside a paragraph.
-    const bottom = Math.min(rect.bottom + shift + Math.min(rect.height * 0.3, 10), rows * CELL);
+    const bottom = Math.min(rect.bottom + scroll + Math.min(rect.height * 0.3, 10), rows * CELL);
     const [first, last] = [Math.max(0, Math.floor(rect.left / CELL)), Math.min(columns, Math.ceil(rect.right / CELL))];
     for (let y = Math.max(0, Math.floor(top / CELL)); y * CELL < bottom; y += 1) {
       if (last > first) solid.fill(1, y * columns + first, y * columns + last);
     }
   };
-  for (const { element, text } of things) {
-    const box = element.getBoundingClientRect();
-    if (box.bottom + shift < -CELL || box.top + shift > height) continue;
-    if (!text) {
-      mark(box);
-      continue;
-    }
+  for (const element of document.querySelectorAll(BOXES)) mark(element.getBoundingClientRect());
+  for (const element of document.querySelectorAll(TEXT)) {
     range.selectNodeContents(element);
     for (const rect of range.getClientRects()) mark(rect);
   }
-  findRail();
 }
 
 function findRail() {
@@ -224,7 +192,8 @@ function findRail() {
 
 /* Falling */
 
-const surface = (column: number) => pageHeight - (heap[column] ?? 0) * CELL;
+/** Where the snow on the ground begins, from the top of the screen */
+const surface = (column: number) => pageHeight - (heap[column] ?? 0) * CELL - scroll;
 
 function newFlake(y: number): Flake {
   const kind = Math.random();
@@ -240,13 +209,12 @@ function newFlake(y: number): Flake {
 
 /** Whether a flake shows in a cell of the canvas, or passes behind something. */
 function shows(column: number, row: number, kind: number) {
-  if (solid[row * columns + column] || (kind === 3 && solid[(row + 1) * columns + column])) return false;
-  if (groundSeen && from + row * CELL > surface(column)) return false;
-  if (railBox) {
-    const [left, top] = [(column + 0.5) * CELL, (row + 0.5) * CELL + from - window.scrollY];
-    if (left > railBox.left - CELL && left < railBox.right && top > railBox.top - CELL && top < railBox.bottom) return false;
-  }
-  return true;
+  const [left, top] = [(column + 0.5) * CELL, (row + 0.5) * CELL];
+  const behind = (y: number) => solid[Math.floor((y + scroll) / CELL) * columns + column];
+  if (kind === 3 ? behind(top - CELL / 2) || behind(top + CELL / 2) : behind(top)) return false;
+  if (groundSeen && top > surface(column)) return false;
+  if (!railBox) return true;
+  return left < railBox.left - CELL || left > railBox.right || top < railBox.top - CELL || top > railBox.bottom;
 }
 
 function drawFlake(flake: Flake, column: number, row: number) {
@@ -278,58 +246,66 @@ function drawAll() {
   air.fillStyle = color;
   air.strokeStyle = color;
   air.lineWidth = 1;
-  for (const flake of flakes) drawFlake(flake, flake.x, Math.floor((flake.y - from) / CELL));
+  for (const flake of flakes) drawFlake(flake, flake.x, Math.floor(flake.y / CELL));
 }
 
-/** Moves every flake on, and draws the ones that have reached another cell. */
+/** Moves every flake on, and gives back the ones that have reached another cell. */
 function fall(seconds: number) {
   const moved: Flake[] = [];
   for (const flake of flakes) {
-    const [x, row] = [flake.x, Math.floor((flake.y - from) / CELL)];
+    const [x, row] = [flake.x, Math.floor(flake.y / CELL)];
+    const above = flake.y <= surface(flake.x);
     flake.y += flake.speed * seconds;
     if (Math.random() < 0.018) flake.x += Math.random() < 0.65 ? 1 : -1;
     // Blown off one side, back in on the other
     flake.x = (flake.x + columns) % columns;
-    const landed = groundSeen && flake.y > surface(flake.x);
+    // Only what falls onto the ground lands. What the page has slid over falls on out of sight.
+    const landed = groundSeen && above && flake.y > surface(flake.x);
     if (landed) land(flake.x);
-    if (landed || flake.y > from + height) {
+    if (landed || flake.y > height) {
       const { column, row } = flake;
-      Object.assign(flake, newFlake(from), { column, row });
-    } else if (flake.x === x && Math.floor((flake.y - from) / CELL) === row) continue;
+      Object.assign(flake, newFlake(0), { column, row });
+    } else if (flake.x === x && Math.floor(flake.y / CELL) === row) continue;
     moved.push(flake);
   }
-  // First all the old cells, then the new ones, so no flake wipes out another.
+  return moved;
+}
+
+/** First all the old cells, then the new ones, so no flake wipes out another. */
+function redraw(moved: Flake[]) {
   for (const { column, row } of moved) if (column >= 0) air!.clearRect(column * CELL, row * CELL, CELL, CELL);
-  for (const flake of moved) drawFlake(flake, flake.x, Math.floor((flake.y - from) / CELL));
+  for (const flake of moved) drawFlake(flake, flake.x, Math.floor(flake.y / CELL));
 }
 
 /* Running */
 
 let timer = 0;
 let previous = 0;
-let scrolled = -CALM;
 /** The page has scrolled since the last look. */
 let stirred = false;
-let touched = false;
+/** A picture is being dragged. */
+let dragging = false;
 
 function tick() {
+  window.clearTimeout(timer);
   timer = 0;
   if (!on || document.hidden) return;
   const now = performance.now();
   const seconds = Math.min((now - previous) / 1000, 0.1);
   previous = now;
   clock += seconds;
-  // Scrolling and dragging come first. The snow waits, where it is.
-  if (!touched && now - scrolled > CALM) {
+  // Dragging a picture comes first. The snow waits, where it is.
+  if (!dragging) {
     if (stirred) {
-      stirred = false;
-      cover();
+      scroll = window.scrollY;
+      lookForGround();
       if (rail) findRail();
     }
-    if (!still.matches) {
-      if (groundSeen) settle(4);
-      fall(seconds);
-    }
+    if (!still.matches && groundSeen) settle(4);
+    const moved = still.matches ? [] : fall(seconds);
+    if (stirred) drawAll();
+    else redraw(moved);
+    stirred = false;
   }
   if (!still.matches || stirred) run();
 }
@@ -364,7 +340,7 @@ if (canvas && ground && air && earth) {
       // Off, the flakes stop where they are and fade.
       canvas.parentElement?.classList.toggle('is-off', !on);
       if (on) {
-        cover();
+        stirred = true;
         run();
       }
       try {
@@ -385,18 +361,21 @@ if (canvas && ground && air && earth) {
   window.addEventListener(
     'scroll',
     () => {
-      scrolled = performance.now();
       stirred = true;
-      if (still.matches) run();
+      // Browsers may hold back timers while the page scrolls, so scrolling itself keeps the snow going.
+      if (performance.now() - previous >= TICK) tick();
+      else run();
     },
     quiet
   );
-  window.addEventListener('pointerdown', () => (touched = true), quiet);
-  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (touched = false), quiet);
+  window.addEventListener('pointerdown', ({ target }) => (dragging = target instanceof Element && !!target.closest('.visual')), quiet);
+  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (dragging = false), quiet);
   document.addEventListener('visibilitychange', run);
   // Once the page itself is done. This also gives the first measurement.
   document.fonts.ready.then(() => {
-    new ResizeObserver(queue).observe(document.body);
+    const sizes = new ResizeObserver(queue);
+    sizes.observe(document.body);
+    sizes.observe(canvas.parentElement!);
     run();
   });
 }

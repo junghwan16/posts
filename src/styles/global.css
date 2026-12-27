@@ -1113,9 +1113,13 @@ a {
 
   .snow {
     display: block;
-    position: absolute;
+    /* Stays on the screen while the page slides over it. */
+    position: fixed;
     z-index: -1;
-    inset: 0;
+    inset: 0 0 auto;
+    /* The larger of a phone's two heights, so nothing changes while its bars slide away. */
+    height: 100vh;
+    height: 100lvh;
     overflow: hidden;
     pointer-events: none;
   }
