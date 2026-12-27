@@ -8,6 +8,18 @@ description: '컨테이너 환경에서 automaxprocs가 필요했던 배경과, 
 
 그런데 Go 1.25부터 [Container-aware GOMAXPROCS](https://go.dev/blog/container-aware-gomaxprocs)가 들어왔다. 마침 기존 프로젝트의 의존성도 정리할 겸, `automaxprocs`가 왜 필요했고 Go 1.25에서 무엇이 바뀌었는지 적어 둔다.
 
+## 한눈에 보기: automaxprocs와 Go 1.25
+
+Go 1.25 이상이라면 대부분은 `automaxprocs`를 빼도 된다. 빼기 전에 [확인할 것 세 가지](#automaxprocs를-빼기-전에-확인할-것)는 따로 적었다.
+
+| | `automaxprocs` | Go 1.25 |
+| --- | --- | --- |
+| CPU quota를 정수로 바꾸는 법 | 내림 | 올림, 최소 2 |
+| CPU Limit이 1.5일 때 | 1 | 2 |
+| 값을 정하는 때 | 시작할 때 한 번 | 실행 중에 Limit이 바뀌면 다시 |
+
+둘 다 컨테이너인지가 아니라 cgroup CPU quota가 걸려 있는지를 본다. CPU Limit이 없으면 quota를 기준으로 조정하지 않는다.
+
 ## GOMAXPROCS란
 
 Go의 Goroutine은 OS 스레드와는 별개로, Go 런타임이 직접 관리하는 가벼운 실행 단위다.
@@ -26,7 +38,7 @@ Go의 Goroutine은 OS 스레드와는 별개로, Go 런타임이 직접 관리�
 
 Go 1.5부터 1.24까지 `GOMAXPROCS`의 기본값은 시스템의 논리 CPU 개수였다. 하이퍼스레딩을 지원하는 4코어 서버라면 8이 된다. 일반 서버에서는 합리적인 기본값이지만, 컨테이너 안에서는 이게 문제가 된다.
 
-## 컨테이너 환경에서 생기는 문제
+## 컨테이너에서 생기는 문제: CPU Limit과 CPU Throttling
 
 Kubernetes에서 컨테이너에 CPU Limit을 거는 설정을 한번 보자.
 
@@ -141,7 +153,19 @@ quota에 맞춰 2로 두었을 때는 기본값인 24보다 처리량이 약 2�
 
 참고로 컨테이너가 아닌 일반 EC2에서는 따로 걸린 CPU quota가 없으니 `automaxprocs`가 `GOMAXPROCS`를 바꾸지 않는다. 반대로 컨테이너가 아니어도 systemd 같은 걸로 cgroup CPU quota를 걸어 두었다면 그 값이 반영된다. 기준은 컨테이너냐 아니냐가 아니라, cgroup CPU quota가 걸려 있느냐다.
 
-## Go 1.25에서 달라진 점
+## Go 1.25의 Container-aware GOMAXPROCS
+
+Go 1.25부터는 세 값 가운데 가장 작은 값을 `GOMAXPROCS`의 기본값으로 쓴다. 시스템의 논리 CPU 개수, CPU affinity로 허용된 CPU 개수, 그리고 cgroup CPU quota다. quota는 올림 처리하고, 최소값은 2다.
+
+예를 들어 논리 CPU가 32개인 노드에서 CPU Limit이 2라면 `GOMAXPROCS`는 2가 된다. Limit이 2.5라면 올림해서 3이 되고, 0.5라면 최소값인 2가 된다. 논리 CPU가 8개이고 Limit이 없다면 그대로 8이다.
+
+### automaxprocs와 다른 점
+
+`automaxprocs`와는 두 가지가 다르다. 하나는 반올림 방식이다. `automaxprocs`는 내림(Floor)하고, Go 1.25는 올림(Ceiling)하면서 최소 2를 보장한다. 그래서 CPU Limit이 1.5라면 `automaxprocs`는 1을, Go 1.25는 2를 고른다.
+
+다른 하나는 값을 언제 정하느냐다. `automaxprocs`는 프로그램이 시작될 때 한 번만 설정한다. Go 1.25는 실행 중에 CPU Limit이 바뀌면 주기적으로 이를 감지해 `GOMAXPROCS`를 다시 맞춘다.
+
+### 도입까지 오래 걸린 이유
 
 이 문제는 2019년 [Go Issue #33803](https://github.com/golang/go/issues/33803)에서 처음 제기됐다. 그리고 2025년 [Issue #73193](https://github.com/golang/go/issues/73193)을 거쳐 Go 1.25에 들어왔다.
 
@@ -149,19 +173,13 @@ quota에 맞춰 2로 두었을 때는 기본값인 24보다 처리량이 약 2�
 
 CPU Limit이 2여도, 아주 잠깐만 CPU를 쓰고 끝나는 워크로드라면 `GOMAXPROCS=8`일 때 오히려 더 빨리 끝날 수 있다. 모든 워크로드에 quota를 그대로 맞추는 게 늘 최선은 아니어서, 호환성과 트레이드오프를 따져 볼 시간이 필요했다.
 
-Go 1.25부터는 세 값 가운데 가장 작은 값을 `GOMAXPROCS`의 기본값으로 쓴다. 시스템의 논리 CPU 개수, CPU affinity로 허용된 CPU 개수, 그리고 cgroup CPU quota다. quota는 올림 처리하고, 최소값은 2다.
-
-예를 들어 논리 CPU가 32개인 노드에서 CPU Limit이 2라면 `GOMAXPROCS`는 2가 된다. Limit이 2.5라면 올림해서 3이 되고, 0.5라면 최소값인 2가 된다. 논리 CPU가 8개이고 Limit이 없다면 그대로 8이다.
-
-`automaxprocs`와는 두 가지가 다르다. 하나는 반올림 방식이다. `automaxprocs`는 내림(Floor)하고, Go 1.25는 올림(Ceiling)하면서 최소 2를 보장한다. 그래서 CPU Limit이 1.5라면 `automaxprocs`는 1을, Go 1.25는 2를 고른다.
-
-다른 하나는 값을 언제 정하느냐다. `automaxprocs`는 프로그램이 시작될 때 한 번만 설정한다. Go 1.25는 실행 중에 CPU Limit이 바뀌면 주기적으로 이를 감지해 `GOMAXPROCS`를 다시 맞춘다.
-
-### automaxprocs를 빼기 전에 확인할 것
+## automaxprocs를 빼기 전에 확인할 것
 
 Go 1.25 이상이라면 대부분은 `automaxprocs` 의존성을 빼도 된다. 다만 빼기 전에 세 가지는 확인해 두자.
 
-첫째, `go.mod`에 적힌 Go 버전이 1.25 이상인지 본다. 그보다 낮으면 하위 호환성 때문에 새 동작이 꺼질 수 있다. 둘째, `GOMAXPROCS` 환경변수나 `runtime.GOMAXPROCS()`로 값을 직접 고정해 두고 있지 않은지 본다. 셋째, 기존 `automaxprocs`의 내림 방식에 기대고 있던 워크로드는 아닌지 확인한다.
+1. `go.mod`에 적힌 Go 버전이 1.25 이상인지 본다. 그보다 낮으면 하위 호환성 때문에 새 동작이 꺼질 수 있다.
+2. `GOMAXPROCS` 환경변수나 `runtime.GOMAXPROCS()`로 값을 직접 고정해 두고 있지 않은지 본다.
+3. 기존 `automaxprocs`의 내림 방식에 기대고 있던 워크로드는 아닌지 확인한다.
 
 빼고 난 뒤에는 실제 `GOMAXPROCS` 값과 함께 CPU Throttling, 처리량, p99 지표를 같이 지켜보는 편이 안전하다.
 

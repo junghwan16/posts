@@ -1,12 +1,25 @@
 ---
-title: 'Kafka 오프셋 저장과 커밋은 다르다'
+title: 'Kafka 오프셋 저장과 커밋의 차이: enable.auto.offset.store와 enable.auto.commit'
 pubDate: 2026-12-23
 description: 'enable.auto.offset.store와 enable.auto.commit이 각각 무엇을 하는지, 그리고 켜고 끄는 조합마다 실패한 메시지가 어떻게 되는지 정리했다.'
 ---
 
 Kafka 컨슈머의 `enable.auto.offset.store`와 `enable.auto.commit`은 이름이 비슷하고, 기본값도 둘 다 `true`다. 그래서 하나로 묶어 생각하기 쉽지만 하는 일은 다르다. 이 글에서는 둘이 각각 무엇을 하는지, 그리고 켜고 끄는 조합에 따라 실패한 메시지가 어떻게 되는지만 다룬다.
 
-## 메시지 하나가 거치는 세 단계
+## 한눈에 보기: 두 설정의 조합
+
+librdkafka와 confluent-kafka-go를 기준으로, 메시지를 하나씩 차례로 처리할 때의 결과다. 자동 저장은 `enable.auto.offset.store`, 자동 커밋은 `enable.auto.commit`이다.
+
+| 자동 저장 | 자동 커밋 | 결과 |
+| --- | --- | --- |
+| 켬 | 켬 | 기본값이다. 처리 중이거나 실패한 메시지를 [잃을 수 있다](#둘-다-true일-때기본값-처리-중인-메시지를-잃을-수-있다). |
+| 끔 | 켬 | 처리한 뒤 [직접 저장하면](#enableautooffsetstorefalse-처리를-끝내고-직접-저장하기) 잃지 않는다. 대신 중복이 생길 수 있다. |
+| 켬 | 끔 | [직접 커밋한다](#enableautocommitfalse-commit과-commitmessage의-차이). `Commit()`은 마지막으로 받은 메시지까지, `CommitMessage(msg)`는 그 메시지까지 넘긴다. |
+| 끔 | 끔 | 직접 저장한 뒤 `Commit()`을 부르거나, `CommitMessage(msg)`를 쓴다. |
+
+어느 조합이든 실패한 메시지를 두고 다음 메시지를 커밋하면, [실패한 메시지도 함께 지나간다](#실패한-메시지는-저장하지-않아도-다시-오지-않는다).
+
+## 전달, 저장(store), 커밋(commit): 두 설정이 맡는 단계
 
 `enable.auto.offset.store`는 librdkafka의 설정이다. confluent-kafka-go처럼 librdkafka를 감싼 클라이언트에서 쓸 수 있고, Java 클라이언트에는 없다. 먼저 librdkafka를 기준으로 보자.
 
@@ -22,7 +35,7 @@ Kafka 컨슈머의 `enable.auto.offset.store`와 `enable.auto.commit`은 이름�
 
 여기서 중요한 건 자동 저장의 시점이다. 처리가 끝났을 때가 아니라 **메시지를 애플리케이션에 넘기는 순간** 저장한다. Kafka는 내 코드가 그 메시지를 잘 처리했는지 모른다.
 
-## 둘 다 켜면 처리 중인 메시지를 잃을 수 있다
+## 둘 다 true일 때(기본값): 처리 중인 메시지를 잃을 수 있다
 
 기본 설정에서 100번 메시지를 처리하는 데 8초가 걸린다고 해 보자. 자동 커밋은 5초마다 도니, 처리가 끝나기 전에 커밋이 먼저 일어난다. 그때 컨슈머가 죽으면 100번을 잃는다.
 
@@ -60,7 +73,7 @@ Kafka 컨슈머의 `enable.auto.offset.store`와 `enable.auto.commit`은 이름�
 
 컨슈머가 죽지 않아도 마찬가지다. 처리 중에 난 오류를 로그로만 남기고 다음 메시지로 넘어가면, 실패한 메시지의 다음 위치는 이미 저장되어 있다. 곧 커밋되고, 그 메시지는 다시 오지 않는다.
 
-## 저장만 직접 하면 처리한 뒤에 커밋된다
+## enable.auto.offset.store=false: 처리를 끝내고 직접 저장하기
 
 librdkafka 문서는 이 유실을 피하는 방법으로 자동 저장만 끄라고 안내한다. 커밋은 계속 라이브러리에 맡긴다.
 
@@ -110,7 +123,7 @@ if _, err := consumer.StoreMessage(msg); err != nil {
 > 10-16 다시 받음: 101부터 다시 받는다. 놓치는 메시지는 없다.
 ```
 
-## 오프셋은 체크 표시가 아니라 책갈피다
+## 실패한 메시지는 저장하지 않아도 다시 오지 않는다
 
 자동 저장을 끄는 것만으로 실패한 메시지가 다시 오지는 않는다.
 
@@ -122,7 +135,7 @@ if _, err := consumer.StoreMessage(msg); err != nil {
 
 멈추는 쪽에도 대가가 있다. 몇 번을 다시 읽어도 실패하는 메시지라면, 그 하나가 뒤에 있는 메시지를 모두 막는다.
 
-## 커밋을 직접 할 때는 무엇을 커밋하는지 본다
+## enable.auto.commit=false: Commit()과 CommitMessage()의 차이
 
 자동 커밋을 끄면 커밋 시점은 내가 정한다. 하지만 무엇이 커밋되는지는 부르는 함수에 따라 다르다. confluent-kafka-go를 기준으로 보자.
 
@@ -132,9 +145,9 @@ if _, err := consumer.StoreMessage(msg); err != nil {
 
 둘 다 끈 상태에서 저장 없이 `Commit()`만 부르면 커밋할 위치가 없다는 오류가 난다. 직접 저장한 뒤 `Commit()`을 부르거나, `CommitMessage(msg)`를 써야 한다.
 
-어느 쪽이든 책갈피라는 점은 같다. 100번을 실패하고 101번을 커밋하면 100번도 지나간다.
+어느 쪽이든 오프셋이 책갈피라는 점은 같다. 100번을 실패하고 101번을 커밋하면 100번도 지나간다.
 
-## 이름이 같아도 클라이언트마다 다르다
+## Java 클라이언트와 franz-go에서 다른 점
 
 Java 클라이언트에도 `enable.auto.commit`이 있지만 동작은 조금 다르다. 백그라운드가 아니라 `poll()`을 부를 때, 커밋 주기가 지났으면 그 전까지 돌려준 메시지의 위치를 커밋한다. 그래서 받은 메시지를 모두 처리한 다음 `poll()`을 부르면, 자동 커밋으로도 유실을 피할 수 있다. 반대로 메시지를 다른 스레드에 넘기고 바로 `poll()`을 부르거나 오류를 삼키고 넘어가면, 처리하지 못한 메시지가 커밋된다.
 
