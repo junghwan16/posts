@@ -551,12 +551,12 @@ a {
   font-weight: 700;
 }
 
-.tip__body {
+.prose.tip__body {
   font-size: 0.9688rem;
   line-height: 1.65;
 }
 
-.tip__body > :is(p, ul) {
+.prose.tip__body > :is(p, ul) {
   margin: 0.6rem 0 0;
 }
 
@@ -564,7 +564,7 @@ a {
   margin: 0.75rem 0 0;
 }
 
-.tip__body pre {
+.prose.tip__body pre {
   font-size: 0.8125rem;
   line-height: 1.65;
 }
