@@ -22,4 +22,18 @@ const reading = defineCollection({
   }),
 });
 
-export const collections = { posts, reading };
+// Ways to work with AI that others shared, a timeline on /ai/. The body, with a prompt to try, can be left out.
+const tips = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/tips' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    author: z.string(),
+    url: z.string().url(),
+    /** When the source was written */
+    date: z.coerce.date(),
+    also: z.array(z.object({ title: z.string(), url: z.string().url() })).default([]),
+  }),
+});
+
+export const collections = { posts, reading, tips };

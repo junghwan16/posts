@@ -415,6 +415,166 @@ a {
   margin-top: 0.6rem;
 }
 
+/* AI tips (src/pages/ai.astro): one after another. Every tip is short enough to pass by, and opens where it is. */
+
+.feed-intro {
+  margin: 0 0 0.5rem;
+  color: var(--secondary);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.feed-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-block: 0.75rem 0.25rem;
+}
+
+.feed-tags[hidden],
+.tip[hidden] {
+  display: none;
+}
+
+.tag {
+  padding: 0.35rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--surface-alt);
+  color: var(--secondary);
+  font-size: 0.8438rem;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tag:hover {
+  color: var(--ink);
+}
+
+.tag[aria-current] {
+  background: var(--ink);
+  color: var(--background);
+}
+
+.tip {
+  padding-block: 1.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Where j and k have come to */
+.tip:focus {
+  outline: none;
+}
+
+.tip:focus-visible .tip__title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+.tip__title {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.tip__text {
+  margin: 0.35rem 0 0;
+  color: var(--prose-ink);
+  font-size: 0.9688rem;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.tip__body {
+  font-size: 0.9688rem;
+  line-height: 1.65;
+}
+
+.tip__body > :is(p, ul) {
+  margin: 0.6rem 0 0;
+}
+
+.tip__body .code-block {
+  margin: 0.75rem 0 0;
+}
+
+.tip__body pre {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+/* Cut short until it is opened. Readers without scripts see all of it. */
+@media not (scripting: none) {
+  .tip:not(.is-open) .tip__body > :not(.code-block) {
+    display: none;
+  }
+
+  .tip:not(.is-open) .tip__body pre {
+    max-height: 6.9rem;
+    overflow: hidden;
+    cursor: pointer;
+    mask-image: linear-gradient(#000 4rem, transparent 6.9rem);
+  }
+
+  .tip:not(.is-open) .tip__body .code-block:has(pre[data-language='bash']) pre {
+    max-height: none;
+    mask-image: none;
+  }
+
+  .tip:not(.is-open) .tip__more ~ .tip__also {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .tip__more {
+    display: none;
+  }
+}
+
+.tip__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.1rem;
+  margin: 0.15rem 0 0;
+  color: var(--secondary);
+  font-size: 0.8438rem;
+}
+
+.tip__foot > * {
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tip__foot > .tag {
+  min-height: 0;
+  padding: 0.2rem 0.6rem;
+}
+
+.tip__foot a:hover,
+.tip__more:hover {
+  color: var(--ink);
+}
+
+.tip__foot a {
+  color: var(--secondary);
+}
+
+.tip__more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Article layout & header */
 
 .article-layout {

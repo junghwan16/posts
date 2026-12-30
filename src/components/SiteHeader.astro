@@ -1,6 +1,6 @@
 ---
 interface Props {
-  current?: 'index' | 'reading';
+  current?: 'index' | 'reading' | 'ai';
 }
 
 const { current } = Astro.props;
@@ -11,6 +11,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <nav class="site-header__nav" aria-label="블로그">
     <a href={`${base}/`} aria-current={current === 'index' ? 'page' : undefined}>모든 글</a>
     <a href={`${base}/reading/`} aria-current={current === 'reading' ? 'page' : undefined}>읽을거리</a>
+    <a href={`${base}/ai/`} aria-current={current === 'ai' ? 'page' : undefined}>AI 활용</a>
     <a href={`${base}/rss.xml`}>RSS</a>
   </nav>
   <button class="snow-toggle" type="button" aria-label="눈 내리기" title="눈 내리기" hidden><span>*</span></button>
