@@ -457,8 +457,65 @@ a {
 }
 
 .tip {
-  padding-block: 1.5rem 0.75rem;
+  padding-block: 1.75rem 1rem;
   border-bottom: 1px solid var(--line);
+}
+
+/* The source on the left, what it says and what to try on the right. Wider than the text column above it. */
+@media (min-width: 60rem) {
+  .feed {
+    --feed-width: min(68rem, 100vw - 2 * var(--page-gutter) - 1rem);
+    margin-inline: calc(50% - var(--feed-width) / 2);
+  }
+
+  .tip {
+    display: grid;
+    grid-template-columns: 25rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: 2.5rem;
+  }
+
+  .tip__card {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .tip__card {
+    margin-bottom: 1rem;
+  }
+
+  /* About the height of a short post, so that less moves when it comes in */
+  .tip__card[data-post] {
+    min-height: 14rem;
+  }
+}
+
+/* The card's own margin and its square white corners in the dark */
+.tip__card .twitter-tweet {
+  margin: 0 !important;
+  color-scheme: light;
+}
+
+.tip__source {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 0.8438rem;
+  line-height: 1.5;
+}
+
+.tip__source strong {
+  color: var(--ink);
+  font-size: 0.9688rem;
+}
+
+.tip__source:hover {
+  background: var(--surface-alt);
 }
 
 /* Where j and k have come to */
@@ -488,6 +545,12 @@ a {
   word-break: keep-all;
 }
 
+.tip__label {
+  margin: 1.1rem 0 0;
+  font-size: 0.9688rem;
+  font-weight: 700;
+}
+
 .tip__body {
   font-size: 0.9688rem;
   line-height: 1.65;
@@ -508,24 +571,11 @@ a {
 
 /* Cut short until it is opened. Readers without scripts see all of it. */
 @media not (scripting: none) {
-  .tip:not(.is-open) .tip__body > :not(.code-block) {
-    display: none;
-  }
-
-  .tip:not(.is-open) .tip__body pre {
+  .tip.is-long:not(.is-open) .tip__body pre {
     max-height: 6.9rem;
     overflow: hidden;
     cursor: pointer;
     mask-image: linear-gradient(#000 4rem, transparent 6.9rem);
-  }
-
-  .tip:not(.is-open) .tip__body .code-block:has(pre[data-language='bash']) pre {
-    max-height: none;
-    mask-image: none;
-  }
-
-  .tip:not(.is-open) .tip__more ~ .tip__also {
-    display: none;
   }
 }
 

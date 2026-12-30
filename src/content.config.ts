@@ -27,9 +27,12 @@ const tips = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/tips' }),
   schema: z.object({
     title: z.string(),
+    /** What the source says, in Korean, beside its card */
     description: z.string(),
     author: z.string(),
     url: z.string().url(),
+    /** The source's own title, for one that is not a post on X */
+    card: z.string().optional(),
     /** When the source was written */
     date: z.coerce.date(),
     also: z.array(z.object({ title: z.string(), url: z.string().url() })).default([]),
