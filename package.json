@@ -5,8 +5,9 @@
   "packageManager": "pnpm@12.5.1",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/writing.mjs && astro build",
     "preview": "astro preview",
+    "writing": "node scripts/writing.mjs",
     "budget": "node scripts/budget.mjs",
     "astro": "astro"
   },
