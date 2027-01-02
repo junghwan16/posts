@@ -4,8 +4,8 @@ import SiteHeader from '../components/SiteHeader.astro';
 import Base from '../layouts/Base.astro';
 import { formatDate } from '../utils/readingTime';
 
-/** Cut short on the page until it is opened: more than about four lines on a phone */
-const isLong = (body = '') => [...body.matchAll(/```text\n([\s\S]*?)```/g)].some(([, text]) => text.length > 110 || text.split('\n').length > 4);
+/** Cut short on the page until it is opened: more than about six lines on a phone */
+const isLong = (body = '') => [...body.matchAll(/```text\n([\s\S]*?)```/g)].some(([, text]) => text.length > 130 || text.split('\n').length > 4);
 
 const tips = await Promise.all(
   (await getCollection('tips')).map(async (tip) => ({
