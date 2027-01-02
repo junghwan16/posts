@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs';
+import { cutTo, digits, fill, fits, share, words } from '../scripts/formula.mjs';
 import { broken } from './broken.mjs';
+import { parse, parseWords } from './formula.mjs';
 
 /**
- * ```steps, ```timeline, ```bars, ```runs, ```chart, ```quiz, ```flow and ```widget blocks, drawn as plain HTML at
- * build time. src/scripts/visuals.ts only adds the controls, so without JavaScript a block still reads from top to
- * bottom.
+ * ```steps, ```timeline, ```bars, ```runs, ```chart, ```quiz, ```flow, ```try and ```widget blocks, drawn as plain
+ * HTML at build time. src/scripts/visuals.ts only adds the controls, so without JavaScript a block still reads from
+ * top to bottom. Which one to use for what is in AGENTS.md.
  *
  * ```steps 제목                       ```timeline 제목
  * # 장면 하나                          길이: 16초
@@ -20,6 +22,7 @@ import { broken } from './broken.mjs';
  * 길이: 100ms
  * 칸: 25                              Cuts bars into pieces this long. May be left out.
  * 눈금: 0, 50, 100                     May be left out.
+ * 배치: 나란히                          Two groups beside each other, to compare. Narrow screens stack them.
  * # 방법 A                            Groups the rows below it. May be left out.
  * CPU 1: 0-100 = 100ms               The value after "=" stands at the end of the row.
  * CPU 2: 0-40 읽기, 40-100 쓰기         Bars can carry names.
@@ -62,6 +65,17 @@ import { broken } from './broken.mjs';
  * 실패: notify                        Fails on the first run. May be left out.
  * wait -> aggregate
  * aggregate -> export, notify
+ * ```
+ *
+ * ```try 제목                          The reader's own numbers in, what follows from them out.
+ * 넣기: limit = CPU Limit, 0.1-16, 0.5, 1   Name, lowest and highest, step, and the number it starts with.
+ * 고르기: node = 노드의 CPU, 8 16 32, 32     A few numbers to choose from, and the one it starts with.
+ * 셈: go = max(2, ceil(limit))         Worked out from the names above it. May be left out.
+ * # GOMAXPROCS
+ * 전체: node                           How long a full bar is. Any sum will do.
+ * Go 1.25: go = {go}개                 A bar, and the words at the end of its row.
+ * > go > limit: 글 {go - limit}        The first line that holds is shown. They come after the last row.
+ * > 글                                 No condition: when none of the others holds.
  * ```
  *
  * ```widget 이름: 제목                   A picture with code of its own, src/widgets/이름.ts.
@@ -189,7 +203,7 @@ function bars(source) {
   const settings = {};
   const loose = [];
   for (const line of head) {
-    const [, name, value] = line.match(/^(길이|칸|눈금): (.+)$/) ?? [];
+    const [, name, value] = line.match(/^(길이|칸|눈금|배치): (.+)$/) ?? [];
     if (name) settings[name] = value;
     else loose.push(line);
   }
@@ -200,6 +214,8 @@ function bars(source) {
   if (!(cell > 0 && Number.isInteger(length / cell))) throw new Error(`칸이 길이에 맞지 않습니다: ${settings.칸}`);
   const groups = [...(loose.length ? [{ lines: loose }] : []), ...parts];
   if (groups.length === 0) throw new Error('"CPU 1: 0-100" 같은 줄이 필요합니다.');
+  const beside = settings.배치 === '나란히';
+  if (settings.배치 && !(beside && groups.length === 2)) throw new Error('"배치: 나란히"는 묶음이 둘일 때만 씁니다.');
 
   const percent = (at) => `${Number(((at / length) * 100).toFixed(3))}%`;
   const range = /^([\d.]+)-([\d.]+)(?: (.+))?$/;
@@ -243,10 +259,11 @@ function bars(source) {
   });
   const last = drawnGroups.length - 1;
   const html = drawnGroups.map(({ name, rows, notes }, index) => {
-    const axis = index === last && scale.length ? `<p class="bars__scale" aria-hidden="true">${scale.join('')}</p>` : '';
-    return `${name ? `<p class="bars__title">${inline(name)}</p>` : ''}<div class="bars">${rows.join('')}${axis}</div>${notes.map((note) => `<p class="bars__note">${inline(note)}</p>`).join('')}`;
+    const axis = (beside || index === last) && scale.length ? `<p class="bars__scale" aria-hidden="true">${scale.join('')}</p>` : '';
+    const group = `${name ? `<p class="bars__title">${inline(name)}</p>` : ''}<div class="bars">${rows.join('')}${axis}</div>${notes.map((note) => `<p class="bars__note">${inline(note)}</p>`).join('')}`;
+    return beside ? `<div>${group}</div>` : group;
   });
-  return { html: html.join(''), labelWidth, valueWidth };
+  return { html: beside ? `<div class="bars__beside">${html.join('')}</div>` : html.join(''), labelWidth, valueWidth };
 }
 
 function runs(source) {
@@ -409,6 +426,96 @@ function flow(source, title) {
   return figure('flow', title, `<ol class="flow">${levels.map((level) => `<li class="flow__level"><ul>${level.map(task).join('')}</ul></li>`).join('')}</ol>`, fails ? { fails } : {});
 }
 
+/** The reader's own numbers. Drawn here with the numbers it starts with, and checked with every other one. */
+function tryOut(source, title) {
+  const { head, parts } = split(source);
+  const inputs = [];
+  const sums = [];
+  const names = [];
+  const known = (name) => {
+    if (names.includes(name)) throw new Error(`이름이 겹칩니다: ${name}`);
+    names.push(name);
+  };
+  for (const line of head) {
+    const [, kind, name, rest] = line.match(/^(넣기|고르기|셈): ([a-z]\w*) = (.+)$/) ?? [];
+    if (!kind) throw new Error(`읽을 수 없는 줄입니다: ${line}`);
+    if (kind === '셈') {
+      sums.push([name, parse(rest, names)]);
+    } else {
+      const [label, range, ...numbers] = rest.split(', ');
+      const start = Number(numbers.at(-1));
+      if (kind === '넣기') {
+        const [low, high] = range?.split('-').map(Number) ?? [];
+        const step = Number(numbers[0]);
+        if (!(numbers.length === 2 && low < high && step > 0 && start >= low && start <= high)) throw new Error(`"넣기: 이름 = 글, 0.1-16, 0.5, 1" 꼴이 아닙니다: ${line}`);
+        inputs.push({ name, label, low, high, step, start });
+      } else {
+        const choices = range?.split(' ').map(Number) ?? [];
+        if (!(numbers.length === 1 && choices.length > 1 && choices.includes(start))) throw new Error(`"고르기: 이름 = 글, 8 16 32, 32" 꼴이 아닙니다: ${line}`);
+        inputs.push({ name, label, choices, start });
+      }
+    }
+    known(name);
+  }
+  if (inputs.length === 0) throw new Error('"넣기"나 "고르기"가 하나 이상 필요합니다.');
+  if (parts.length === 0) throw new Error('"# 묶음 이름"이 하나 이상 필요합니다.');
+
+  const notes = [];
+  const groups = parts.map(({ title: name, lines: [first, ...lines] }) => {
+    const whole = first?.match(/^전체: (.+)$/)?.[1];
+    if (!whole) throw new Error(`"${name}" 아래 첫 줄에 "전체: 100"이 필요합니다.`);
+    const rows = lines.flatMap((line) => {
+      if (line.startsWith('> ')) {
+        const [, when, text] = line.match(/^> (?:([^:{}가-힣]+): )?(.+)$/);
+        notes.push([when ? parse(when, names) : null, parseWords(text, names)]);
+        return [];
+      }
+      const [, label, bar, value] = line.match(/^([^:]+): (.+?) = (.+)$/) ?? [];
+      if (!label) throw new Error(`"이름: 식 = 글" 꼴이 아닌 줄입니다: ${line}`);
+      if (notes.length) throw new Error(`">" 줄은 모든 막대 뒤에 씁니다: ${line}`);
+      return [{ label, bar: parse(bar, names), value: parseWords(value, names) }];
+    });
+    return { name, whole: parse(whole, names), rows };
+  });
+  if (notes.length === 0) throw new Error('결과를 말로 적는 "> 글"이 하나 이상 필요합니다.');
+
+  // Every number a reader can reach by pressing. A sum that breaks, or a case no line speaks of, stops the build.
+  const reach = ({ choices, low, high, step, start }) =>
+    choices ?? [low, start, high, ...Array.from({ length: Math.floor(high / step) }, (_, index) => (index + 1) * step)].filter((value) => value >= low && value <= high);
+  const all = inputs.reduce((sets, input) => sets.flatMap((set) => reach(input).map((value) => ({ ...set, [input.name]: value }))), [{}]);
+  let valueWidth = 0;
+  const rows = groups.flatMap(({ whole, rows }) => rows.map((row) => ({ ...row, whole })));
+  for (const given of all) {
+    const values = fill(given, sums);
+    const at = JSON.stringify(given);
+    if (fits(notes, values) < 0) throw new Error(`맞는 ">" 줄이 없습니다: ${at}`);
+    if (/NaN|∞/.test(words(notes[fits(notes, values)][1], values))) throw new Error(`글에 들어갈 값을 셈할 수 없습니다: ${at}`);
+    for (const { label, bar, value, whole } of rows) {
+      const text = words(value, values);
+      if (!Number.isFinite(share(bar, whole, values)) || /NaN|∞/.test(text)) throw new Error(`"${label}"을 셈할 수 없습니다: ${at}`);
+      valueWidth = Math.max(valueWidth, widthOf(text));
+    }
+  }
+
+  const values = fill(Object.fromEntries(inputs.map(({ name, start }) => [name, start])), sums);
+  const em = (width) => `${Number(width.toFixed(2))}em`;
+  const columns = `${em(Math.max(...rows.map(({ label }) => widthOf(label))))} minmax(0,1fr) ${em(valueWidth)}`;
+  // Stands where the controls will, in the same size, so nothing moves when they come.
+  const places = inputs.map(({ label, choices, start }) => {
+    const place = choices ? `<span class="choices">${choices.map((choice) => `<span class="choice">${digits(choice)}</span>`).join('')}</span>` : `<span class="stepper"><span class="stepper__turn">−</span><span class="stepper__number">${start}</span><span class="stepper__turn">+</span></span>`;
+    return `<p class="control__name">${inline(label)}</p>${place}`;
+  });
+  const given = `<p class="try__given">${inputs.map(({ label, start }) => `${inline(label)} <b>${digits(start)}</b>`).join(', ')}일 때</p>`;
+  const drawn = groups.map(({ name, whole, rows }) => {
+    const lines = rows.map(({ label, bar, value }) => `<p class="bars__label">${inline(label)}</p><p class="bars__line try__line"><span class="try__bar" style="clip-path:${cutTo(share(bar, whole, values))}"></span></p><p class="bars__value">${escape(words(value, values))}</p>`);
+    return `<p class="bars__title">${inline(name)}</p><div class="bars">${lines.join('')}</div>`;
+  });
+  const shown = fits(notes, values);
+  const told = notes.map(([, text], index) => `<p class="bars__note${index === shown ? ' is-on' : ''}">${escape(words(text, values))}</p>`);
+  const data = { sums: JSON.stringify({ inputs, sums, rows: rows.map(({ bar, whole, value }) => [bar, whole, value]), notes }) };
+  return figure('try', title, `<div class="controls" aria-hidden="true">${places.join('')}</div>${given}<div style="--columns:${columns}">${drawn.join('')}</div><div class="try__notes">${told.join('')}</div>`, data);
+}
+
 function widget(source, title) {
   const [, name, heading] = title.match(/^([a-z-]+): (.+)$/) ?? [];
   if (!name) throw new Error('첫 줄에 "이름: 제목"이 필요합니다.');
@@ -417,7 +524,7 @@ function widget(source, title) {
   return figure('widget', heading, `<p class="widget__still">${inline(source.trim().replace(/\n/g, ' '))}</p>`, { widget: name });
 }
 
-const kinds = { chart, quiz, flow, widget, steps, timeline, bars: pictures('bars', bars), runs: pictures('runs', runs) };
+const kinds = { chart, quiz, flow, widget, try: tryOut, steps, timeline, bars: pictures('bars', bars), runs: pictures('runs', runs) };
 
 /** Replace the blocks before Markdown becomes HTML, while their titles are still at hand. */
 export function drawVisuals() {

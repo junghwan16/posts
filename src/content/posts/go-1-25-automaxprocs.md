@@ -23,6 +23,37 @@ Go 1.25 이상이라면 `automaxprocs`는 대개 빼도 된다. 런타임이 컨
 
 `automaxprocs`는 내림하고 최소 1이다. Go 1.25는 올림하고 최소 2다. CPU request는 둘 다 보지 않는다. request만 있고 Limit이 없는 서비스는 노드의 CPU 개수를 따른다.
 
+### 내 CPU Limit으로 계산해 보기
+
+값이 하나 느는 것이 얼마나 큰일인지는 Limit에 따라 다르다. Limit이 1이면 주기의 절반까지 멈출 수 있지만, 7.5면 길어야 6ms쯤이다.
+
+```try automaxprocs를 빼면 GOMAXPROCS와 멈추는 시간이 얼마나 바뀔까
+넣기: limit = CPU Limit, 0.1-8, 0.5, 1
+고르기: node = 노드의 논리 CPU, 8 16 32 64, 32
+셈: lib = max(1, floor(limit))
+셈: go = max(2, ceil(limit))
+
+# GOMAXPROCS: 노드의 CPU 가운데 한꺼번에 쓰려는 개수
+전체: node
+Go 1.24: node = {node}
+automaxprocs: lib = {lib}
+Go 1.25: go = {go}
+
+# 스레드가 모두 바쁠 때 100ms 가운데 도는 시간
+전체: 100
+Go 1.24: limit * 100 / node = {max(0, 100 - limit * 100 / node)}ms 멈춤
+automaxprocs: limit * 100 / lib = {max(0, 100 - limit * 100 / lib)}ms 멈춤
+Go 1.25: limit * 100 / go = {max(0, 100 - limit * 100 / go)}ms 멈춤
+> lib == go: 빼도 {go} 그대로다. 스레드 {go}개가 내내 돌아도 한 주기에 쓸 수 있는 {limit * 100}ms를 넘지 않는다.
+> limit < 1: 빼면 하나 늘어 {go}가 된다. 1개일 때도 한도가 모자라 멈추지만, 모두 바쁠 때 멈추는 시간은 {100 - limit * 100}ms에서 {100 - limit * 100 / go}ms로 는다.
+> limit == 1: 빼면 하나 늘어 {go}가 된다. 1개일 때는 멈추지 않는다. 2개가 함께 바쁘면 50ms 만에 한도를 다 쓰고 50ms를 멈춘다.
+> 빼면 하나 늘어 {go}개가 된다. {lib}개로는 한도 {limit * 100}ms 가운데 {lib * 100}ms까지만 쓸 수 있었다. {go}개면 다 쓸 수 있는 대신, 모두 바쁘면 {100 - limit * 100 / go}ms를 멈춘다.
+```
+
+멈추는 시간은 스레드가 쉬지 않고 돈다고 보고 어림한 가장 나쁜 경우다. 한가한 서비스라면 이만큼 멈추지 않는다. 왜 멈추는지는 [아래](#gomaxprocs가-cpu-limit보다-크면-cpu-throttling이-생긴다)에 있다.
+
+### 상황별로 볼 곳
+
 | 더 볼 것 | |
 | --- | --- |
 | 지금 빼려고 한다 | [빼기 전에 확인할 것](#automaxprocs를-빼기-전에-확인할-것) |
@@ -34,7 +65,7 @@ Go 1.25 이상이라면 `automaxprocs`는 대개 빼도 된다. 런타임이 컨
 
 1. **`go.mod`의 Go 버전이 1.25 이상인가.** 툴체인만 1.25로 올리고 `go.mod`를 1.24 이하로 두면 새 동작은 꺼져 있다. `GODEBUG`도 본다. `containermaxprocs=0`은 Limit 반영을, `updatemaxprocs=0`은 실행 중 갱신을 끈다.
 2. **`GOMAXPROCS`를 직접 정하는 곳이 있는가.** 환경변수로 정하거나 코드에서 `runtime.GOMAXPROCS(n)`을 부르면 런타임은 그 값을 그대로 둔다.
-3. **CPU Limit이 정수가 아니거나 1 이하인가.** 위의 표에서 값이 바뀌는 서비스다. 1을 유지해야 한다면 환경변수로 `GOMAXPROCS=1`을 적는다.
+3. **CPU Limit이 정수가 아니거나 1 이하인가.** 값이 하나 느는 서비스다. 얼마나 멈출 수 있는지는 [위에서 계산해](#내-cpu-limit으로-계산해-보기) 본다. 1을 유지해야 한다면 환경변수로 `GOMAXPROCS=1`을 적는다.
 
 그냥 두는 것도 공짜는 아니다. `automaxprocs`가 `runtime.GOMAXPROCS`를 부르는 순간, 실행 중에 Limit이 바뀌면 따라가는 Go 1.25의 기능이 꺼진다. 값도 시작할 때 정한 것으로 고정된다.
 
@@ -70,14 +101,6 @@ Go 1.25는 다음 세 값 가운데 가장 작은 값을 기본값으로 쓴다.
 
 Go 1.24까지는 이 값이 노드를 따라갔다. 32 vCPU 노드에 CPU Limit 2짜리 컨테이너를 띄워도 `GOMAXPROCS`는 32였다.
 
-```bars Go 1.24까지는 노드의 CPU를 따라간다
-길이: 32
-칸: 1
-노드의 CPU: 0-32 = 32
-CPU Limit: 0-2 = 2
-GOMAXPROCS: 0-32 = 32
-```
-
 ### CPU Limit은 CPU 개수가 아니라 실행 시간의 총량이다
 
 CPU Limit 2는 CPU 두 개를 준다는 뜻이 아니다. Linux는 보통 100ms를 한 주기로 보고, 그동안 쓸 수 있는 CPU 시간을 합쳐서 200ms로 묶는다. CPU 2개를 100ms 동안 써도 되고, 8개를 25ms 동안 몰아서 써도 된다. 이 한도가 cgroup의 CPU quota다.
@@ -86,6 +109,7 @@ CPU Limit 2는 CPU 두 개를 준다는 뜻이 아니다. Linux는 보통 100ms�
 길이: 100ms
 칸: 25
 눈금: 0, 25, 50, 75, 100
+배치: 나란히
 
 # 방법 A: CPU 2개를 100ms 동안
 CPU 1: 0-100

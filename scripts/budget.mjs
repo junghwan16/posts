@@ -8,8 +8,9 @@ const read = (path) => readFileSync(new URL(path, dist));
 const kilobytes = (bytes) => bytes / 1024;
 const packed = (data) => kilobytes(gzipSync(data, { level: 9 }).length);
 
-/** src/widgets/이름.ts. Asked for by name, after the page is there. */
+/** src/widgets/이름.ts, and ```try. Asked for by name, after the page is there. */
 const WIDGETS = readdirSync(new URL('../src/widgets/', import.meta.url)).map((name) => name.replace(/\.ts$/, ''));
+WIDGETS.push('try');
 const widgetOf = (name) => WIDGETS.find((widget) => name.startsWith(`${widget}.`));
 
 /** A script and everything it may still ask for, but for the widgets */
@@ -41,7 +42,7 @@ for (const file of readdirSync(dist, { recursive: true }).filter((name) => name.
   check('자바스크립트(KB)', js, withVisuals ? LIMITS.jsWithVisuals : LIMITS.js);
 
   const extra = new Set();
-  for (const name of readdirSync(new URL('_astro/', dist))) if (html.includes(`data-widget="${widgetOf(name)}"`)) follow(name).forEach((one) => scripts.has(one) || extra.add(one));
+  for (const name of readdirSync(new URL('_astro/', dist))) if (new RegExp(`data-(widget|visual)="${widgetOf(name)}"`).test(html)) follow(name).forEach((one) => scripts.has(one) || extra.add(one));
   const widgets = sizeOf(extra);
   check('위젯(KB)', widgets, LIMITS.widgets);
 

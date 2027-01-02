@@ -550,6 +550,18 @@
   transform: translateX(-100%);
 }
 
+/* Two groups to compare. Side by side where both fit, one under the other where they don't. */
+.visual .bars__beside {
+  display: grid;
+  gap: 1.3rem 2.75rem;
+}
+
+@media (min-width: 40.01rem) {
+  .visual .bars__beside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Runs: a column a day. The dark piece is what a run covers, the dot is when it starts. */
 
 .visual .runs {
@@ -743,6 +755,109 @@
   .visual .choice {
     padding: 0 0.65rem;
   }
+}
+
+/* A number between its two buttons. It can be typed, too. */
+.visual .stepper {
+  display: inline-flex;
+  justify-self: start;
+  padding: 0.1875rem;
+  border-radius: 0.8rem;
+  background: var(--tray);
+}
+
+.visual .stepper__turn {
+  width: 2.75rem;
+  height: 2.375rem;
+  border-radius: 0.6rem;
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 2.375rem;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: scale var(--quick), opacity var(--quick);
+}
+
+.visual .stepper__turn:not([aria-disabled='true']):active {
+  scale: 0.88;
+}
+
+/* 16px, or phones zoom in on it. */
+.visual .stepper__number {
+  width: 3.75rem;
+  height: 2.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--raised);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 2.375rem;
+  text-align: center;
+}
+
+.visual .stepper__number:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* What the reader's numbers come to */
+
+/* Until the script comes these only hold the place. */
+.visual--try:not(.is-live) .controls {
+  visibility: hidden;
+}
+
+.visual .controls span.choice {
+  line-height: 2.375rem;
+}
+
+.visual .try__given {
+  display: none;
+}
+
+@media (scripting: none) {
+  .visual--try .controls {
+    display: none;
+  }
+
+  .visual .try__given {
+    display: block;
+    margin-bottom: 1rem;
+  }
+}
+
+/* The pale part is what is left of the whole. */
+.visual .try__line {
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.visual .try__bar {
+  position: absolute;
+  inset: 0;
+  background: var(--secondary);
+}
+
+/* All the sentences share one cell, so the longest keeps the room and the page stays put. */
+.visual .try__notes {
+  display: grid;
+  margin-top: 1rem;
+}
+
+.visual .try__notes p {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+}
+
+.visual .try__notes .is-on {
+  visibility: visible;
 }
 
 .visual .ripple {
@@ -1409,7 +1524,7 @@
 }
 
 @media (forced-colors: active) {
-  .visual :is(.bar, .mark::before, .cut::before, .chart__cut::before, .bars__bar i, .runs__span, .runs__start, .report__block, .scrub__line, .choices__marker) {
+  .visual :is(.bar, .mark::before, .cut::before, .chart__cut::before, .bars__bar i, .try__bar, .runs__span, .runs__start, .report__block, .scrub__line, .choices__marker) {
     background: CanvasText;
   }
 }
@@ -1430,5 +1545,9 @@
 
   .visual :is(.visual__bar, .visual__play, .choices, .controls, .scrub, .cut, .chart__cut) {
     display: none;
+  }
+
+  .visual .try__given {
+    display: block;
   }
 }

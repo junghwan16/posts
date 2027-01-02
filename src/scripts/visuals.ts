@@ -7,6 +7,8 @@ import { quiz } from './quiz';
 
 /** src/widgets/이름.ts, each with a default export that fills its figure. Only posts with one load it. */
 const widgets = import.meta.glob<(figure: HTMLElement) => void>('../widgets/*.ts', { import: 'default' });
+/** Asked for only by the posts that have one. */
+const tryOut = async () => (await import('./try')).default;
 
 /** A bar shows part of a line as wide as the picture. Cutting it out needs no new layout, unlike moving its edges. */
 const part = (from: number, to: number) => `inset(0 ${100 - to}% 0 ${from}% round 1rem)`;
@@ -378,7 +380,7 @@ async function bringToLife(figure: HTMLElement) {
   const { visual = '', widget, control, clock: hasClock } = figure.dataset;
   // One broken picture leaves the others, and its own words, as they are.
   try {
-    const start = widget ? await widgets[`../widgets/${widget}.ts`]?.() : control ? states : hasClock ? clock : kinds[visual];
+    const start = widget ? await widgets[`../widgets/${widget}.ts`]?.() : control ? states : hasClock ? clock : visual === 'try' ? await tryOut() : kinds[visual];
     if (start) figure.classList.add('is-live');
     start?.(figure);
   } catch (error) {
@@ -390,12 +392,13 @@ async function bringToLife(figure: HTMLElement) {
 /** One at a time, from the top. Between two of them the browser gets to paint and to answer the reader. */
 async function bringAllToLife() {
   const all = Array.from(document.querySelectorAll<HTMLElement>('[data-visual]'));
-  for (const figure of all.filter(({ dataset }) => !dataset.widget)) {
+  const later = ({ dataset }: HTMLElement) => dataset.widget || dataset.visual === 'try';
+  for (const figure of all.filter((figure) => !later(figure))) {
     await bringToLife(figure);
     await new Promise((next) => setTimeout(next));
   }
-  // Widgets bring a script of their own. The ones close by come first, and the rest once the page has nothing else to do.
-  const waiting = new Set(all.filter(({ dataset }) => dataset.widget));
+  // These bring a script of their own. The ones close by come first, and the rest once the page has nothing else to do.
+  const waiting = new Set(all.filter(later));
   const wake = async (figure: HTMLElement) => waiting.delete(figure) && (await bringToLife(figure));
   const rest = async () => {
     for (const figure of waiting) {
