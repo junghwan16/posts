@@ -457,65 +457,57 @@ a {
 }
 
 .tip {
-  padding-block: 1.75rem 1rem;
+  padding-block: 1.75rem 1.5rem;
   border-bottom: 1px solid var(--line);
 }
 
-/* The source on the left, what it says and what to try on the right. Wider than the text column above it. */
-@media (min-width: 60rem) {
-  .feed {
-    --feed-width: min(68rem, 100vw - 2 * var(--page-gutter) - 1rem);
-    margin-inline: calc(50% - var(--feed-width) / 2);
-  }
-
+/* On a wide screen the titles hang in the left margin, to run the eye down, and the text stays in line with the header.
+   Nothing is asked of other servers, so every tip is whole from the first frame. */
+@media (min-width: 80rem) {
   .tip {
+    --tip-gap: 2.25rem;
+    --tip-head: min((100vw - var(--index-width)) / 2 - var(--tip-gap) - 1.75rem, 17rem);
     display: grid;
-    grid-template-columns: 25rem minmax(0, 1fr);
+    grid-template-columns: var(--tip-head) minmax(0, 1fr);
     align-items: start;
-    column-gap: 2.5rem;
+    column-gap: var(--tip-gap);
+    margin-left: calc(-1 * (var(--tip-head) + var(--tip-gap)));
   }
 
-  .tip__card {
+  .tip__head {
     position: sticky;
     top: 1.5rem;
   }
-}
 
-@media (max-width: 59.99rem) {
-  .tip__card {
-    margin-bottom: 1rem;
+  .tip .tip__title {
+    font-size: 1.0625rem;
   }
 
-  /* About the height of a short post, so that less moves when it comes in */
-  .tip__card[data-post] {
-    min-height: 14rem;
+  .tip .tip__text {
+    margin-top: 0;
   }
-}
-
-/* The card's own margin and its square white corners in the dark */
-.tip__card .twitter-tweet {
-  margin: 0 !important;
-  color-scheme: light;
 }
 
 .tip__source {
-  display: grid;
-  gap: 0.25rem;
-  padding: 1rem 1.1rem;
-  border-radius: 0.75rem;
-  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.85rem;
+  margin: 0.5rem 0 0;
   color: var(--secondary);
   font-size: 0.8438rem;
-  line-height: 1.5;
 }
 
-.tip__source strong {
+.tip__source > .tag {
+  padding: 0.2rem 0.6rem;
+}
+
+.tip__source > a {
+  color: var(--secondary);
+}
+
+.tip__source > a:hover {
   color: var(--ink);
-  font-size: 0.9688rem;
-}
-
-.tip__source:hover {
-  background: var(--surface-alt);
 }
 
 /* Where j and k have come to */
@@ -538,7 +530,7 @@ a {
 }
 
 .tip__text {
-  margin: 0.35rem 0 0;
+  margin: 0.75rem 0 0;
   color: var(--prose-ink);
   font-size: 0.9688rem;
   line-height: 1.65;
@@ -599,11 +591,6 @@ a {
   min-height: 2.5rem;
   display: inline-flex;
   align-items: center;
-}
-
-.tip__foot > .tag {
-  min-height: 0;
-  padding: 0.2rem 0.6rem;
 }
 
 .tip__foot a:hover,
