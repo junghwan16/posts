@@ -98,7 +98,7 @@ export function stage(figure: HTMLElement, { lead, height, draw }: { lead: strin
   const nodes = new Map<string, { node: SVGElement; old: Record<string, string>; press?: () => void }>();
   let used = new Set<string>();
   let wide = 0;
-  let tall = 0;
+  let shown = '';
   let drawing = false;
   let asked = false;
 
@@ -159,11 +159,11 @@ export function stage(figure: HTMLElement, { lead, height, draw }: { lead: strin
     if (!wide) return;
     drawing = true;
     used = new Set();
-    const now = height(wide);
-    if (now !== tall) {
-      tall = now;
-      svg.setAttribute('viewBox', `0 0 ${wide} ${tall}`);
-      svg.setAttribute('height', String(tall));
+    const box = `0 0 ${wide} ${height(wide)}`;
+    if (box !== shown) {
+      shown = box;
+      svg.setAttribute('viewBox', box);
+      svg.setAttribute('height', String(height(wide)));
     }
     draw(wide);
     for (const [key, { node }] of nodes) {
