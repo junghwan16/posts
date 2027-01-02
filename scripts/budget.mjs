@@ -2,15 +2,19 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const LIMITS = { html: 25, js: 6, jsWithVisuals: 22, fonts: 140 };
+const LIMITS = { html: 25, js: 6, jsWithVisuals: 22, widgets: 30, fonts: 140 };
 const dist = new URL('../dist/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, dist));
 const kilobytes = (bytes) => bytes / 1024;
 const packed = (data) => kilobytes(gzipSync(data, { level: 9 }).length);
 
-/** A script and everything it may still ask for */
+/** src/widgets/이름.ts. Asked for by name, after the page is there. */
+const WIDGETS = readdirSync(new URL('../src/widgets/', import.meta.url)).map((name) => name.replace(/\.ts$/, ''));
+const widgetOf = (name) => WIDGETS.find((widget) => name.startsWith(`${widget}.`));
+
+/** A script and everything it may still ask for, but for the widgets */
 function follow(name, seen = new Set()) {
-  if (seen.has(name)) return seen;
+  if (seen.has(name) || (seen.size && widgetOf(name))) return seen;
   seen.add(name);
   for (const [, next] of read(`_astro/${name}`).toString().matchAll(/["']\.\/([\w.\-[\]]+\.js)["']/g)) follow(next, seen);
   return seen;
@@ -32,16 +36,20 @@ for (const file of readdirSync(dist, { recursive: true }).filter((name) => name.
   const scripts = new Set();
   for (const [, name] of html.matchAll(/<script[^>]+src="[^"]*\/_astro\/([^"]+)"/g)) follow(name, scripts);
   const withVisuals = html.includes('data-visual=');
-  // Widgets are asked for by name, so only count the ones on this page.
-  const counted = [...scripts].filter((name) => !/^(schedule|report)\./.test(name) || html.includes(`data-widget="${name.split('.')[0]}"`));
-  const js = counted.reduce((sum, name) => sum + packed(read(`_astro/${name}`)), 0);
+  const sizeOf = (names) => [...names].reduce((sum, name) => sum + packed(read(`_astro/${name}`)), 0);
+  const js = sizeOf(scripts);
   check('자바스크립트(KB)', js, withVisuals ? LIMITS.jsWithVisuals : LIMITS.js);
+
+  const extra = new Set();
+  for (const name of readdirSync(new URL('_astro/', dist))) if (html.includes(`data-widget="${widgetOf(name)}"`)) follow(name).forEach((one) => scripts.has(one) || extra.add(one));
+  const widgets = sizeOf(extra);
+  check('위젯(KB)', widgets, LIMITS.widgets);
 
   const fonts = [...new Set([...html.matchAll(/url\([^)]*\/_astro\/(fonts\/[^)]+)\)/g)].map(([, name]) => name))];
   const fontSize = fonts.reduce((sum, name) => sum + kilobytes(read(`_astro/${name}`).length), 0);
   check('글꼴(KB)', fontSize, LIMITS.fonts);
   check('HTML(KB)', packed(html), LIMITS.html);
-  rows[page] = { 'HTML+CSS': +packed(html).toFixed(1), JS: +js.toFixed(1), 글꼴: +fontSize.toFixed(1), 합계: +(packed(html) + js + fontSize).toFixed(1), 파일: 1 + counted.length + fonts.length };
+  rows[page] = { 'HTML+CSS': +packed(html).toFixed(1), JS: +js.toFixed(1), 위젯: +widgets.toFixed(1), 글꼴: +fontSize.toFixed(1), 합계: +(packed(html) + js + widgets + fontSize).toFixed(1), 파일: 1 + scripts.size + extra.size + fonts.length };
 }
 
 console.table(rows);

@@ -389,9 +389,33 @@ async function bringToLife(figure: HTMLElement) {
 
 /** One at a time, from the top. Between two of them the browser gets to paint and to answer the reader. */
 async function bringAllToLife() {
-  for (const figure of document.querySelectorAll<HTMLElement>('[data-visual]')) {
+  const all = Array.from(document.querySelectorAll<HTMLElement>('[data-visual]'));
+  for (const figure of all.filter(({ dataset }) => !dataset.widget)) {
     await bringToLife(figure);
     await new Promise((next) => setTimeout(next));
   }
+  // Widgets bring a script of their own. The ones close by come first, and the rest once the page has nothing else to do.
+  const waiting = new Set(all.filter(({ dataset }) => dataset.widget));
+  const wake = async (figure: HTMLElement) => waiting.delete(figure) && (await bringToLife(figure));
+  const rest = async () => {
+    for (const figure of waiting) {
+      await wake(figure);
+      await new Promise((next) => setTimeout(next));
+    }
+  };
+  if (!('IntersectionObserver' in window)) return rest();
+  const near = new IntersectionObserver(
+    (entries) =>
+      entries.forEach(({ isIntersecting, target }) => {
+        if (!isIntersecting) return;
+        near.unobserve(target);
+        void wake(target as HTMLElement);
+      }),
+    { rootMargin: '1000px 0px' }
+  );
+  waiting.forEach((figure) => near.observe(figure));
+  const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(() => void rest(), { timeout: 4000 }) : setTimeout(rest, 1500));
+  if (document.readyState === 'complete') idle();
+  else window.addEventListener('load', idle, { once: true });
 }
 void bringAllToLife();

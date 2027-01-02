@@ -17,6 +17,7 @@ pnpm budget   # 빌드한 결과가 아래 '가벼움'의 기준 안에 있는�
 - `src/markdown/visuals.mjs`: 글 속 그림의 문법과, 자바스크립트 없이도 읽히는 정지 화면.
 - `src/scripts/visuals.ts`, `quiz.ts`, `chart.ts`, `flow.ts`, `src/widgets/`: 그림의 동작.
 - `src/scripts/motion.ts`: 그림이 움직이는 방식. `src/scripts/controls.ts`: 그림을 만지는 부품.
+- `src/scripts/stage.ts`, `graph.ts`: 큰 그림을 SVG 한 장에 그리는 무대와, 그 위에 DAG을 그리는 법. 쓰는 위젯이 있는 글에서만 받는다.
 - `src/scripts/feed.ts`: AI 활용 팁을 사람으로 고르고, 펼치고, `j`/`k`로 넘기기.
 - `src/scripts/cards.ts`: AI 활용 팁의 X 카드. 화면을 다 그린 뒤, 가까이 온 것만 부른다.
 - `src/scripts/site.ts`, `slider.ts`, `article.ts`: 모든 페이지의 작은 움직임.
@@ -126,6 +127,7 @@ also:                     # 함께 볼 원문. 없으면 뺀다
 | 바깥 서버, 첫 화면을 막는 파일 | 0 | `pnpm budget` |
 | HTML과 스타일 | 25KB | `pnpm budget` |
 | 자바스크립트 | 6KB, 그림이 있는 글은 22KB | `pnpm budget` |
+| 위젯(`src/widgets/`) | 한 글에 30KB. 화면 가까이 왔거나 페이지가 한가할 때 따로 받는다 | `pnpm budget` |
 | 글꼴 | 140KB | `pnpm budget` |
 | 눈을 그리는 횟수 | 넘길 때나 멈춰 있을 때나 초당 12번 | Safari 웹 인스펙터의 타임라인 |
 | 끄는 동안 강제로 다시 한 배치 | 0 | Safari 웹 인스펙터의 타임라인 |

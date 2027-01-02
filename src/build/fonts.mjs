@@ -95,11 +95,14 @@ export default function fonts() {
         for (const file of (await readdir(`${root}_astro`)).filter((name) => name.endsWith('.js'))) {
           scripts.set(file, await readFile(`${root}_astro/${file}`, 'utf8'));
         }
+        // A widget is asked for by name, so its letters only count where its picture is.
+        const widgets = (await readdir(new URL('../widgets/', import.meta.url))).map((name) => name.replace(/\.ts$/, ''));
         const said = (html) => {
+          const others = widgets.filter((name) => !html.includes(`data-widget="${name}"`));
           const seen = new Set();
           const visit = (text) => {
             for (const [name] of text.matchAll(/[\w.\-[\]]+\.js/g)) {
-              if (!scripts.has(name) || seen.has(name)) continue;
+              if (!scripts.has(name) || seen.has(name) || others.includes(name.split('.')[0])) continue;
               seen.add(name);
               visit(scripts.get(name));
             }
